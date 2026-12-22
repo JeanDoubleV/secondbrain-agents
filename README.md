@@ -12,6 +12,8 @@ If you run several agents at once (two Claude Code sessions, a Codex thread, ano
 Supported agents: Claude Code, Codex, Gemini CLI, Mistral Vibe, OpenCode, Antigravity CLI, Freebuff.
 Session status works for all of them, with varying detail. File conflicts only cover edits made with
 the editing tools of Claude Code and, partly, Codex: changes made through shell commands are not seen.
+"Waiting for approval" is only detected for Claude Code, and only with the `Notification` hook
+installed. Other agents blocked on an approval may show as running.
 
 Windows and Linux, Python 3.9 or later, no dependencies.
 
