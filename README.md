@@ -2,9 +2,7 @@
 
 See which coding-agent sessions are open on your machines, and which ones touch the same files.
 
-If you run several agents at once (two Claude Code sessions, a Codex thread, another one on a
-server), it is easy to lose track of which one waits for you and to let two of them edit the same
-file. `sb` reads the local traces these tools already leave, without calling any model, and reports:
+If you run several agents at once (two Claude Code sessions, a Codex thread, another one on a server), it is easy to lose track of which one waits for you and to let two of them edit the same file. `sb` reads the local traces these tools already leave, without calling any model, and reports:
 
 - each session's status: running, waiting for an answer or an approval, finished, interrupted;
 - **observed conflicts**: a file with uncommitted changes, touched by several sessions, including
@@ -14,9 +12,7 @@ file. `sb` reads the local traces these tools already leave, without calling any
 Supported agents: Claude Code, Codex, Gemini CLI, Mistral Vibe, OpenCode, Antigravity CLI, Freebuff.
 Windows and Linux, Python 3.9 or later, no dependencies.
 
-**Status: early.** Extracted from a personal setup. Command output, code comments and JSON keys are
-in French. The adapters read undocumented file formats, so an agent update can break one of them;
-the others keep working.
+**Status: early.** Extracted from a personal setup. Command output, code comments and JSON keys are in French. The adapters read undocumented file formats, so an agent update can break one of them; the others keep working.
 
 ## Install
 
@@ -33,11 +29,9 @@ sb conflits --donnees ~/.secondbrain/export    # list conflicts
 sb alertes --donnees ~/.secondbrain/export     # list pending alerts, without sending them
 ```
 
-Add `--detail` to `etat`, `conflits` or `alertes` to show titles, paths and file names. These are
-only available if the snapshot was written with `"detail": "complet"` (see below).
+Add `--detail` to `etat`, `conflits` or `alertes` to show titles, paths and file names. These are only available if the snapshot was written with `"detail": "complet"` (see below).
 
-To see several machines, put their snapshots in one folder and pass it to `--donnees`. Two optional
-keys in `~/.secondbrain/config.json` do the copying:
+To see several machines, put their snapshots in one folder and pass it to `--donnees`. Two optional keys in `~/.secondbrain/config.json` do the copying:
 
 - `"sortie": "/shared/folder"` writes a second copy of the snapshot there;
 - `"pousser": "user@host"` sends it over SSH to `SecondBrain/_donnees/machines/`, which must
@@ -57,29 +51,24 @@ The hook only reads the last snapshot, so run `sb collecte` regularly (cron, Tas
 ## Privacy
 
 - Nothing leaves the machine unless you set `sortie` or `pousser`.
-- Snapshots are minimal by default. Titles, working directories, file names, native session IDs,
-  process IDs and error messages are left out. Repositories and files become hashes, which is
-  enough to detect a conflict.
-- **Hashes are not anonymisation.** Common names such as `README.md` can be guessed. Machine name,
-  agents, statuses and times stay readable. Do not publish snapshots.
+- Snapshots are minimal by default. Titles, working directories, file names, native session IDs, process IDs and error messages are left out. Repositories and files become hashes, which is enough to detect a conflict.
+- **Hashes are not anonymisation.** Common names such as `README.md` can be guessed. Machine name, agents, statuses and times stay readable. Do not publish snapshots.
 - `"detail": "complet"` writes everything; `"diagnostic": true` keeps error messages.
 - The local database, `~/.secondbrain/registre.sqlite`, always holds full details.
 - Credential files and tables are never read.
-- Sessions under `*/private-work` are masked. Set `"exclure": ["*/my-folder", "*/my-folder/*"]` to
-  choose your own patterns.
+- Sessions under `*/private-work` are masked. Set `"exclure": ["*/my-folder", "*/my-folder/*"]` to choose your own patterns.
 
 ## Layout
 
-| Path | Role |
-| --- | --- |
-| `sb/adaptateurs/` | one read-only module per agent |
-| `sb/registre.py` | collection, SQLite history, snapshot |
-| `sb/coordination.py` | merging machines, conflicts |
-| `sb/hook.py`, `sb/alertes.py` | session hook, alerts |
-| `sb/coffre.py` | optional: outdated project notes in an Obsidian-style vault |
+| Path                          | Role                                                        |
+| ----------------------------- | ----------------------------------------------------------- |
+| `sb/adaptateurs/`             | one read-only module per agent                              |
+| `sb/registre.py`              | collection, SQLite history, snapshot                        |
+| `sb/coordination.py`          | merging machines, conflicts                                 |
+| `sb/hook.py`, `sb/alertes.py` | session hook, alerts                                        |
+| `sb/coffre.py`                | optional: outdated project notes in an Obsidian-style vault |
 
-To add an agent, write a module exposing `NOM`, `FOURNISSEUR`, `CAPACITES`, `detecter` and
-`sessions`, then list it in `sb/adaptateurs/__init__.py`.
+To add an agent, write a module exposing `NOM`, `FOURNISSEUR`, `CAPACITES`, `detecter` and `sessions`, then list it in `sb/adaptateurs/__init__.py`.
 
 ## Tests
 
