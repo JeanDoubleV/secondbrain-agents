@@ -24,7 +24,7 @@ CAPACITES = {
     "fichiers_modifies": "partial: apply_patch only; missing from the Codex Desktop rollouts observed on 2026-11-25",
     "fin_explicite": "no (a thread can always be reopened)",
     "hooks": "notify (end of turn) in config.toml; already used by the app",
-    "attente_validation": "not detected (no reliable event found)",
+    "attente_validation": "not detected: approval requests are not written to the rollout; shown as unknown",
     "reprise": "codex resume <id>",
 }
 _FICHIER = re.compile(r"\*\*\* (?:Update|Add|Delete) File: ([^\n]+)")
@@ -97,7 +97,18 @@ def _rollout(chemin):
     except OSError:
         pass
     dernier = None
+    rendus, info["appel_ouvert"] = set(), None
     for l in reversed(commun.fin_fichier(chemin)):
+        if '_call' in l:  # a tool call without its output: long command, or approval prompt (Codex does not log those)
+            try:
+                o = json.loads(l)
+            except ValueError:
+                continue
+            p = o.get("payload") or {}
+            if p.get("type") in ("function_call_output", "custom_tool_call_output"):
+                rendus.add(p.get("call_id"))
+            elif p.get("type") in ("function_call", "custom_tool_call") and p.get("call_id") not in rendus:
+                info["appel_ouvert"] = commun.depuis_iso(o.get("timestamp"))  # the oldest one wins
         if '"task_' in l or '"turn_aborted"' in l:
             try:
                 o = json.loads(l)
@@ -127,6 +138,8 @@ def sessions(procs, depuis):
             statut, fiab, preuve = "interrompu", "probable", f"codex exec without a task end (last event: {ev})"
         elif ev == "turn_aborted":
             statut, fiab, preuve = "interrompu", "certain", "last event: turn_aborted"
+        elif ev == "task_started" and info.get("appel_ouvert") and commun.maintenant() - info["appel_ouvert"] > 30:
+            statut, fiab, preuve = "inconnu", "probable", "tool call without a result: long command or approval prompt"
         elif ev == "task_started" and age < 1800:
             statut, fiab, preuve = "en-cours", "probable", f"turn started, rollout active {int(age // 60)} min ago"
         elif ev == "task_started":

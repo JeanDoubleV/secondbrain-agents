@@ -102,11 +102,22 @@ class TestRegistre(unittest.TestCase):
                 json.dumps({"type": "event_msg", "timestamp": "2026-11-25T10:00:00Z", "payload": {"type": ev}})]))
             os.utime(ro, (T0 - 60, T0 - 60))
             db.execute("insert into threads values(?,?,?,?,?,?,?,?,0,'m','0.1',null,'user',null)", (f"t{i}", str(ro), T0, T0, src, "openai", "/w", f"fil {i}"))
+        # t4: every tool call answered; t5: one call without a result for 100 s (maybe an approval prompt); t6: for 10 s
+        for i, appels in ((4, [("a", 100, True)]), (5, [("a", 200, True), ("b", 100, False)]), (6, [("a", 10, False)])):
+            lignes = [{"type": "session_meta", "payload": {"cwd": "/w"}}, {"type": "event_msg", "payload": {"type": "task_started"}}]
+            for cid, age, rendu in appels:
+                lignes.append({"type": "response_item", "timestamp": commun.iso(T0 - age), "payload": {"type": "function_call", "call_id": cid}})
+                if rendu:
+                    lignes.append({"type": "response_item", "timestamp": commun.iso(T0 - age), "payload": {"type": "function_call_output", "call_id": cid}})
+            ro = ecrire(cx / "sessions" / f"r{i}.jsonl", "\n".join(map(json.dumps, lignes)))
+            os.utime(ro, (T0 - 10, T0 - 10))
+            db.execute("insert into threads values(?,?,?,?,'vscode','openai','/w','x',0,'m','0.1',null,'user',null)", (f"t{i}", str(ro), T0, T0))
         db.execute("insert into thread_read_receipts values('t3','turn-9')")
         db.commit()
         db.close()
         st = {s["id_natif"]: s["statut"] for s in m.collecter()["sessions"] if s["agent"] == "codex"}
-        self.assertEqual(st, {"t0": "en-cours", "t1": "interrompu", "t2": "termine", "t3": "attente-reponse"})
+        self.assertEqual(st, {"t0": "en-cours", "t1": "interrompu", "t2": "termine", "t3": "attente-reponse",
+                              "t4": "en-cours", "t5": "inconnu", "t6": "en-cours"})
 
     def test_vibe_verrou_actif(self):
         m = Machine("pc", [{"pid": 400, "ppid": 1, "nom": "python.exe", "cmd": "python vibe-app-server.exe", "debut": T0 - 99, "ssh": None}])

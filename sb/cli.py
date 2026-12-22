@@ -70,7 +70,8 @@ def _scan(args) -> str:
         alertes.envoyer_nouvelles(c, _notifier(args.notify))
     # "pid-...": live process that no session trace could be matched to
     connues = [s for s in c["sessions"] if not str(s.get("id_natif")).startswith("pid-")]
-    ouvertes = [s for s in connues if coordination.est_vivante(s)]
+    ouvertes = [s for s in connues if coordination.est_vivante(s) or (  # "unknown" may be blocked on the user: show it
+        s["statut_affiche"] == "inconnu" and c["maint"] - (s.get("derniere_activite") or 0) < coordination.FENETRE_CONFLIT)]
     montrees = connues if args.all else ouvertes
     if not c["sessions"]:
         return f"No agent session found in the last {cfg['fenetre_jours']} days."
