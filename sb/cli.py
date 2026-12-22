@@ -4,10 +4,13 @@ French command and option names from the first release still work as aliases.
 Everything is local; nothing is sent unless config.json asks for it.
 """
 import argparse
+import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
-from . import alertes, commun, coordination, hook, registre
+from . import alertes, commun, coordination, depot, hook, registre
 
 NIVEAUX = {"observe": "CONFLICT", "potentiel": "POSSIBLE", "info": "INFO"}
 
@@ -29,18 +32,48 @@ def _age(secondes):
     return f"{m}m" if m < 60 else f"{m // 60}h" if m < 1440 else f"{m // 1440}d"
 
 
+def _notifier(commande):
+    """The alert goes through stdin, never into the command line: titles may contain shell characters."""
+    def envoyer(texte):
+        try:
+            r = subprocess.run(commande, shell=True, input=(texte + "\n").encode("utf-8"), timeout=30, stdout=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return False
+        return r.returncode == 0  # a failed alert is tried again at the next scan
+    return envoyer
+
+
 def _status(args) -> None:
+    if args.watch is None:
+        print(_scan(args))
+        return
+    delai = max(5, args.watch)
+    try:
+        while True:
+            depot._cache.clear()  # Git state is cached for one scan only
+            texte = _scan(args)
+            if sys.stdout.isatty():
+                os.system("cls" if os.name == "nt" else "clear")
+            print(f"{texte}\n\nUpdated {time.strftime('%H:%M:%S')}, next scan in {delai}s (Ctrl+C to stop)", flush=True)
+            time.sleep(delai)
+    except KeyboardInterrupt:
+        pass
+
+
+def _scan(args) -> str:
+    lignes = []
     cfg = registre.config()
     for cle in ("sortie", "pousser"):  # read-only view: no copy, nothing sent
         cfg.pop(cle, None)
     c = coordination.consolider([registre.collecter(cfg)])
+    if args.notify:
+        alertes.envoyer_nouvelles(c, _notifier(args.notify))
     # "pid-...": live process that no session trace could be matched to
     connues = [s for s in c["sessions"] if not str(s.get("id_natif")).startswith("pid-")]
     ouvertes = [s for s in connues if coordination.est_vivante(s)]
     montrees = connues if args.all else ouvertes
     if not c["sessions"]:
-        print(f"No agent session found in the last {cfg['fenetre_jours']} days.")
-        return
+        return f"No agent session found in the last {cfg['fenetre_jours']} days."
     for s in sorted(montrees, key=lambda s: -(s.get("derniere_activite") or 0)):
         age = _age(c["maint"] - s["derniere_activite"]) if s.get("derniere_activite") else "?"
         if s.get("masque"):
@@ -48,15 +81,16 @@ def _status(args) -> None:
         else:
             lieu = Path(s.get("depot") or s.get("cwd") or "").name + (f" ({s['branche']})" if s.get("branche") else "")
             titre = commun.court(s.get("titre") or "(untitled)", 60)
-        print(f"{s['agent']:<12} {_libelle(s['statut_affiche']):<20} {age:>4}  {commun.court(lieu, 32):<32}  {titre}".rstrip())
-    print(f"{len(ouvertes)} open session(s), {len(connues) - len(ouvertes)} recent"
-          + ("" if args.all else " (--all to list them)"))
+        lignes.append(f"{s['agent']:<12} {_libelle(s['statut_affiche']):<20} {age:>4}  {commun.court(lieu, 32):<32}  {titre}".rstrip())
+    lignes.append(f"{len(ouvertes)} open session(s), {len(connues) - len(ouvertes)} recent"
+                  + ("" if args.all else " (--all to list them)"))
     if len(connues) < len(c["sessions"]):
-        print(f"{len(c['sessions']) - len(connues)} agent process(es) could not be matched to a session")
+        lignes.append(f"{len(c['sessions']) - len(connues)} agent process(es) could not be matched to a session")
     for x in coordination.conflits(c["sessions"], c["depots"], c["maint"]):
         if x["niveau"] == "observe":
-            print(f"CONFLICT in {Path(x['clones'][0]).name}: uncommitted and touched by several sessions: "
-                  + ", ".join(x["fichiers_observes"]))
+            lignes.append(f"CONFLICT in {Path(x['clones'][0]).name}: uncommitted and touched by several sessions: "
+                          + ", ".join(x["fichiers_observes"]))
+    return "\n".join(lignes)
 
 
 def _collect(args) -> None:
@@ -131,8 +165,10 @@ def main(argv=None) -> None:
             p.add_argument("--detail", action="store_true", help=donnees)
         return p
 
-    commande("status", _status, "scan this machine and show open sessions and conflicts").add_argument(
-        "--all", action="store_true", help="also show recent sessions that are no longer open")
+    p = commande("status", _status, "scan this machine and show open sessions and conflicts")
+    p.add_argument("--all", action="store_true", help="also show recent sessions that are no longer open")
+    p.add_argument("--watch", nargs="?", type=int, const=30, metavar="SECONDS", help="keep refreshing (default: every 30 seconds)")
+    p.add_argument("--notify", metavar="COMMAND", help="run COMMAND once per new alert, with the text on its standard input")
     p = commande("collect", _collect, "scan this machine and write a snapshot", "collecte")
     p.add_argument("--detail", choices=["minimal", "full", "complet"], help="snapshot content (default: config.json, else minimal)")
     p.add_argument("--diagnostic", action="store_true", help="keep full error messages")

@@ -120,6 +120,7 @@ class TestCLI(unittest.TestCase):
         """One command is enough; titles and conflict shown, nothing copied or sent, excluded folder hidden."""
         m, _ = machine_piegee(detail=None)
         m.procs.append({**m.procs[0], "pid": 2999})  # live process without a session
+        m.procs.append({**m.procs[0], "pid": 2998, "cmd": "claude.exe --ant-search-server"})  # internal helper
         m.env()
         with mock.patch("sb.registre.pousser") as p:
             s = lancer("status")
@@ -130,6 +131,33 @@ class TestCLI(unittest.TestCase):
             self.assertIn(attendu, s)
         with mock.patch.dict(registre.config.__globals__, EXCLURE_DEFAUT=["*"]):
             self.assertNotIn(SECRET, lancer("status", "--all"))
+
+    def test_notify_une_seule_fois(self):
+        """Alert text on stdin, sent once; a failed command is tried again."""
+        m, _ = machine_piegee(detail=None)
+        m.env()
+        recu = m.home / "recu.txt"
+        script = m.home / "n.py"
+        script.write_text(f"import sys; open({str(recu)!r}, 'ab').write(sys.stdin.buffer.read())", "utf-8")
+        lancer("status", "--notify", "exit 3")
+        for _ in range(2):
+            lancer("status", "--notify", f'"{sys.executable}" "{script}"')
+        self.assertEqual(recu.read_text("utf-8").count("Conflict in"), 1)
+
+    def test_watch_relit_git(self):
+        """The conflict disappears once the file is committed: the Git cache must not survive a scan."""
+        m, dep = machine_piegee(detail=None)
+        m.env()
+        def attendre(_):
+            if attendre.vu:
+                raise KeyboardInterrupt
+            attendre.vu = True
+            subprocess.run(["git", "-C", dep, "add", "."], check=True)
+            subprocess.run(["git", "-C", dep, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x"], check=True)
+        attendre.vu = False
+        with mock.patch("sb.cli.time.sleep", attendre):
+            s = lancer("status", "--watch")
+        self.assertEqual((s.count("Updated"), s.count("CONFLICT")), (2, 1))
 
     def test_noms_anglais_et_francais(self):
         m, _ = machine_piegee(detail=None)

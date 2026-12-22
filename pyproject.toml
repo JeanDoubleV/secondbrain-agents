@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secondbrain-agents"
-version = "0.2.1"
+version = "0.3.0"
 description = "See which coding-agent sessions are open on your machines, and which ones touch the same files."
 readme = "README.md"
 requires-python = ">=3.9"

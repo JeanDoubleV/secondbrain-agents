@@ -26,9 +26,13 @@ def a_envoyer(c, envoyees):
 
 
 def traiter(donnees, envoyer):
+    return envoyer_nouvelles(co.consolider(co.charger(donnees)), envoyer)
+
+
+def envoyer_nouvelles(c, envoyer):
     f = commun.dossier_etat() / "alertes-envoyees.json"
     envoyees = set(commun.lire_json(f, []))
-    nouvelles = a_envoyer(co.consolider(co.charger(donnees)), envoyees)
+    nouvelles = a_envoyer(c, envoyees)
     for cle, texte in nouvelles:
         if envoyer(texte):
             envoyees.add(cle)

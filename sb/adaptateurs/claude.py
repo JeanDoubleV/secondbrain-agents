@@ -39,6 +39,8 @@ def _est_cli(p):
     cmd = p.get("cmd") or ""
     if "--type=" in cmd or "WindowsApps" in cmd:  # desktop app (Electron)
         return False
+    if "--ant-search-server" in cmd or "--bg-pty-host" in cmd:  # internal helpers, not sessions
+        return False
     # executable name only: shells started by Claude also have "claude" in their command line
     return nom in ("claude", "claude.exe") or "claude-code/cli" in cmd.replace("\\", "/")
 

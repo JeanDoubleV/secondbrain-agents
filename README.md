@@ -43,6 +43,19 @@ CONFLICT in webshop: uncommitted and touched by several sessions: cart.py
 
 Add `--all` to include recent sessions that are no longer open.
 
+### Keep it open, or get notified
+
+```sh
+sb status --watch         # refresh every 30 seconds; --watch 60 for every minute
+sb status --notify "curl -s -d @- https://ntfy.sh/my-topic"
+```
+
+`--notify` runs your command once per new alert, with the text on its standard input. There are two
+kinds of alert: a conflict, and a session waiting for approval. Use it with `--watch`, or alone from
+cron or Task Scheduler. The text contains session titles and file names, so choose where it goes.
+
+Detecting "waiting for approval" needs the Claude Code hook below, also set on `Notification`.
+
 ### Several machines
 
 `sb status` only covers the machine you run it on. To see several, write a snapshot on each one,
@@ -105,7 +118,7 @@ To add an agent, write a module exposing `NOM`, `FOURNISSEUR`, `CAPACITES`, `det
 python -m unittest discover -s tests
 ```
 
-35 tests on simulated machines with synthetic data.
+37 tests on simulated machines with synthetic data.
 
 ## License
 
