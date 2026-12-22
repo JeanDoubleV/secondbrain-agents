@@ -13,15 +13,15 @@ def a_envoyer(c, envoyees):
         if not s.get("masque") and s.get("statut_affiche") == "attente-validation":
             cle = "validation:" + s["cle"]
             if cle not in envoyees:
-                res.append((cle, f"Validation demandée : {s['agent']} sur {s.get('machine')}, « {commun.court(s.get('titre'), 60)} ». "
-                                 f"Reprise : {s.get('reprise')}"))
+                res.append((cle, f"Approval needed: {s['agent']} on {s.get('machine')}, \"{commun.court(s.get('titre') or 'untitled', 60)}\". "
+                                 f"Resume: {s.get('reprise') or 'unknown'}"))
     for x in co.conflits([s for s in c["sessions"] if not s.get("masque")], c["depots"], c["maint"]):
         if x["niveau"] == "observe":
             cle = "conflit:" + x["depot"] + ":" + ",".join(x["fichiers_observes"])
             if cle not in envoyees:
-                res.append((cle, f"Conflit observé dans {os.path.basename(x['clones'][0])} : "
-                                 f"{', '.join(os.path.basename(f) for f in x['fichiers_observes'][:5])} modifié(s) par "
-                                 f"{len(x['sessions'])} sessions, non commité(s). Voir Tableau.md."))
+                res.append((cle, f"Conflict in {os.path.basename(x['clones'][0])}: "
+                                 f"{', '.join(os.path.basename(f) for f in x['fichiers_observes'][:5])} touched by "
+                                 f"{len(x['sessions'])} sessions and uncommitted."))
     return res
 
 

@@ -286,7 +286,7 @@ class TestHook(unittest.TestCase):
             hook.main("claude-code", str(m.sortie))
         finally:
             sys.stdout, sys.stdin = vrai, sys.__stdin__
-        self.assertIn("1 autre(s) session(s)", sortie.getvalue())
+        self.assertIn("1 other session(s)", sortie.getvalue())
         self.assertIn("a.md", sortie.getvalue())
         # fin déclarée : la session n'est plus « arrêtée » mais « terminée »
         m.procs.clear()
@@ -313,7 +313,7 @@ class TestHook(unittest.TestCase):
         envoi = lambda t: recus.append(t) or True
         self.assertEqual(alertes.traiter(str(m.sortie), envoi), 1)
         self.assertEqual(alertes.traiter(str(m.sortie), envoi), 0)  # jamais deux fois
-        self.assertIn("Validation demandée", recus[0])
+        self.assertIn("Approval needed", recus[0])
 
     def test_jamais_d_erreur(self):
         import io

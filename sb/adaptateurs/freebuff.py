@@ -24,7 +24,7 @@ CAPACITES = {
     "fin_explicite": "non",
     "attente_validation": "non détectée",
     "hooks": "non",
-    "reprise": "freebuff (dans le dossier du projet)",
+    "reprise": "freebuff (in the project folder)",
 }
 
 
@@ -86,5 +86,5 @@ def sessions(procs, depuis):
             id_natif=os.path.basename(os.path.dirname(os.path.dirname(d))) + "/" + os.path.basename(d),
             agent=NOM, fournisseur=FOURNISSEUR, pid=pid if p else None, cwd=cwd,
             titre=commun.court(meta.get("firstPrompt"), 80), derniere_activite=mt, statut=statut, fiabilite=fiab,
-            preuve=preuve, transcript=d, reprise="freebuff (dans le dossier du projet)"))
+            preuve=preuve, transcript=d, reprise="freebuff (in the project folder)"))
     return res

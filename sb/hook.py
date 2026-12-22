@@ -49,16 +49,16 @@ def avertissement(cwd, id_natif, donnees, maint, agent="claude-code"):
         return ""
     sale = {f.replace("\\", "/").lower(): f for f in g.get("modifies", [])}  # minuscules -> nom d'origine
     par_jeton = {commun.jeton(f): nom for f, nom in sale.items()}  # seuls nos propres noms de fichiers sont retrouvés
-    L = [f"SecondBrain : {len(autres)} autre(s) session(s) ouverte(s) sur ce dépôt ({os.path.basename(g['depot'])}). "
-         "Ne modifie pas les fichiers qu'elles ont touchés sans accord du responsable ; signale-lui ce chevauchement."]
+    L = [f"SecondBrain : {len(autres)} other session(s) open on this repository ({os.path.basename(g['depot'])}). "
+         "Do not edit the files they touched without the user's approval; tell the user about the overlap."]
     for s in sorted(autres, key=lambda s: -(s.get("derniere_activite") or 0))[:8]:
         rel = [f[len(s["depot"]) + 1:] for f in (commun.norm(x) for x in s.get("fichiers") or []) if f.startswith(s["depot"] + "/")]
         communs = [sale[f.lower()] for f in rel if f.lower() in sale]
         communs += [par_jeton[f] for f in s.get("fichiers") or [] if f in par_jeton]
         communs = communs[:6]
-        L.append(f"- {s['agent']} sur {s.get('machine')}, {co.LIBELLES.get(s.get('statut_affiche'))}, "
-                 f"« {commun.court(s.get('titre'), 60)} », branche {s.get('branche')}"
-                 + (f" ; fichiers touchés encore non commités : {', '.join(communs)}" if communs else ""))
+        L.append(f"- {s['agent']} on {s.get('machine')}, {co.LIBELLES.get(s.get('statut_affiche'))}, "
+                 f"\"{commun.court(s.get('titre') or 'untitled', 60)}\", branch {s.get('branche') or 'unknown'}"
+                 + (f"; touched files still uncommitted: {', '.join(communs)}" if communs else ""))
     return "\n".join(L)
 
 

@@ -12,7 +12,7 @@ If you run several agents at once (two Claude Code sessions, a Codex thread, ano
 Supported agents: Claude Code, Codex, Gemini CLI, Mistral Vibe, OpenCode, Antigravity CLI, Freebuff.
 Windows and Linux, Python 3.9 or later, no dependencies.
 
-**Status: early.** Extracted from a personal setup. Command output, code comments and JSON keys are in French. The adapters read undocumented file formats, so an agent update can break one of them; the others keep working.
+**Status: early.** Extracted from a personal setup. Commands and messages are in English; code comments and JSON keys are still in French. Not tested on macOS. The adapters read undocumented file formats, so an agent update can break one of them; the others keep working.
 
 ## Install
 
@@ -23,19 +23,45 @@ pip install git+https://github.com/JeanDoubleV/secondbrain-agents
 ## Use
 
 ```sh
-sb collecte                                    # scan this machine, write a snapshot
-sb etat --donnees ~/.secondbrain/export        # list sessions and their status
-sb conflits --donnees ~/.secondbrain/export    # list conflicts
-sb alertes --donnees ~/.secondbrain/export     # list pending alerts, without sending them
+sb status
 ```
 
-Add `--detail` to `etat`, `conflits` or `alertes` to show titles, paths and file names. These are only available if the snapshot was written with `"detail": "complet"` (see below).
+This scans the current machine (about ten seconds on a busy Windows PC) and shows the sessions still
+open, plus any conflict. It makes no
+extra copy and sends nothing. Example with made-up sessions:
 
-To see several machines, put their snapshots in one folder and pass it to `--donnees`. Two optional keys in `~/.secondbrain/config.json` do the copying:
+```text
+claude-code  running                1m  webshop (master)                  Fix rounding in cart totals
+claude-code  waiting for you       25m  webshop (master)                  Add discount codes
+claude-code  waiting for you        2h  docs-site (master)                Rewrite the install page
+3 open session(s), 1 recent (--all to list them)
+CONFLICT in webshop: uncommitted and touched by several sessions: cart.py
+```
 
-- `"sortie": "/shared/folder"` writes a second copy of the snapshot there;
-- `"pousser": "user@host"` sends it over SSH to `SecondBrain/_donnees/machines/`, which must
+Add `--all` to include recent sessions that are no longer open.
+
+### Several machines
+
+`sb status` only covers the machine you run it on. To see several, write a snapshot on each one,
+put the files in one folder and read them together:
+
+```sh
+sb collect                            # scan this machine, write a snapshot
+sb list --data /shared/folder         # list sessions and their status
+sb conflicts --data /shared/folder    # list conflicts
+sb alerts --data /shared/folder       # list pending alerts, without sending them
+```
+
+Without `--data`, these commands read `~/.secondbrain/export`. Add `--detail` to show titles, paths
+and file names, which are only available if the snapshot was written with `"detail": "full"`.
+
+Two optional keys in `~/.secondbrain/config.json` do the copying:
+
+- `"output": "/shared/folder"` writes a second copy of the snapshot there;
+- `"push": "user@host"` sends it over SSH to `SecondBrain/_donnees/machines/`, which must
   already exist on that host. A local folder also works.
+
+The French names used by version 0.1.0 (`sb collecte`, `sb etat`, `"sortie"`...) still work.
 
 ### Warn an agent when it starts
 
@@ -46,17 +72,17 @@ repository, and which of your modified files they touched:
 sb hook claude-code ~/.secondbrain/export
 ```
 
-The hook only reads the last snapshot, so run `sb collecte` regularly (cron, Task Scheduler).
+The hook only reads the last snapshot, so run `sb collect` regularly (cron, Task Scheduler).
 
 ## Privacy
 
-- Nothing leaves the machine unless you set `sortie` or `pousser`.
+- Nothing leaves the machine unless you set `output` or `push`.
 - Snapshots are minimal by default. Titles, working directories, file names, native session IDs, process IDs and error messages are left out. Repositories and files become hashes, which is enough to detect a conflict.
 - **Hashes are not anonymisation.** Common names such as `README.md` can be guessed. Machine name, agents, statuses and times stay readable. Do not publish snapshots.
-- `"detail": "complet"` writes everything; `"diagnostic": true` keeps error messages.
+- `"detail": "full"` writes everything; `"diagnostic": true` keeps error messages.
 - The local database, `~/.secondbrain/registre.sqlite`, always holds full details.
 - Credential files and tables are never read.
-- Sessions under `*/private-work` are masked. Set `"exclure": ["*/my-folder", "*/my-folder/*"]` to choose your own patterns.
+- Sessions under `*/private-work` are masked. Set `"exclude": ["*/my-folder", "*/my-folder/*"]` to choose your own patterns.
 
 ## Layout
 
@@ -76,7 +102,7 @@ To add an agent, write a module exposing `NOM`, `FOURNISSEUR`, `CAPACITES`, `det
 python -m unittest discover -s tests
 ```
 
-32 tests on simulated machines with synthetic data.
+35 tests on simulated machines with synthetic data.
 
 ## License
 

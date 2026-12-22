@@ -104,9 +104,9 @@ class TestExportMinimal(unittest.TestCase):
         m, dep = machine_piegee(detail="minimal")
         m.collecter()
         texte = hook.avertissement(dep, "nouvelle", str(m.sortie), T0)
-        self.assertIn("2 autre(s) session(s)", texte)
+        self.assertIn("2 other session(s)", texte)
         self.assertIn(f"{SECRET}.md", texte)  # nom retrouvé depuis notre propre dépôt, pas depuis l'export
-        self.assertIn("1 autre(s) session(s)", hook.avertissement(dep, SID + "1", str(m.sortie), T0))
+        self.assertIn("1 other session(s)", hook.avertissement(dep, SID + "1", str(m.sortie), T0))
 
     def test_aucune_transmission_sans_configuration(self):
         m, _ = machine_piegee(detail=None)
@@ -116,6 +116,35 @@ class TestExportMinimal(unittest.TestCase):
 
 
 class TestCLI(unittest.TestCase):
+    def test_status(self):
+        """Une commande suffit ; titres et conflit visibles, rien de copié ni d'envoyé, dossier exclu masqué."""
+        m, _ = machine_piegee(detail=None)
+        m.env()
+        with mock.patch("sb.registre.pousser") as p:
+            s = lancer("status")
+        p.assert_not_called()
+        self.assertFalse((m.sortie / "pc.json").exists())
+        for attendu in (SECRET, "2 open session(s)", "running", "CONFLICT in"):
+            self.assertIn(attendu, s)
+        with mock.patch.dict(registre.config.__globals__, EXCLURE_DEFAUT=["*"]):
+            self.assertNotIn(SECRET, lancer("status", "--all"))
+
+    def test_noms_anglais_et_francais(self):
+        m, _ = machine_piegee(detail=None)
+        m.env()
+        self.assertEqual(lancer("collect", "--detail", "full"), lancer("collecte", "--detail", "complet"))
+        d = str(m.home / ".secondbrain" / "export")
+        for en, fr in (("list", "etat"), ("conflicts", "conflits"), ("alerts", "alertes")):
+            self.assertEqual(lancer(en, "--detail"), lancer(fr, "--donnees", d, "--detail"))
+            self.assertIn(SECRET.lower(), lancer(en, "--detail").lower() if en != "alerts" else SECRET.lower())
+
+    def test_config_en_anglais(self):
+        m = Machine("pc", detail=None)
+        m.env()
+        (commun.dossier_etat() / "config.json").write_text(json.dumps({"output": "a", "push": "b", "exclude": ["c"]}), "utf-8")
+        c = registre.config()
+        self.assertEqual((c["sortie"], c["pousser"], c["exclure"]), ("a", "b", ["c"]))
+
     def test_sorties_minimales_puis_detail(self):
         m, _ = machine_piegee(detail="complet")
         m.env()
@@ -135,14 +164,14 @@ class TestCLI(unittest.TestCase):
         m.collecter()
         for _ in range(2):  # la seconde lecture doit donner la même réponse
             s = lancer("alertes", "--donnees", str(m.sortie))
-            self.assertIn("1 alerte(s), aucune envoyée", s)
+            self.assertIn("1 alert(s), none sent", s)
             self.assertNotIn(SECRET, s)
         self.assertFalse((m.home / ".secondbrain" / "alertes-envoyees.json").exists())
 
     def test_dossier_absent_signale(self):
         with self.assertRaises(SystemExit) as e:
             lancer("etat", "--donnees", os.path.join("inexistant", "x"))
-        self.assertIn("introuvable", str(e.exception))
+        self.assertIn("not found", str(e.exception))
 
     def test_perimes(self):
         m = Machine("pc")

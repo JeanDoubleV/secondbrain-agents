@@ -100,6 +100,6 @@ def sessions(procs, depuis):
             pid=p["pid"] if p else None, processus_debut=p.get("debut") if p else None,
             cwd=env.get("working_directory") or meta.get("origin_directory"), titre=meta.get("title"),
             debut=commun.depuis_iso(meta.get("start_time")), derniere_activite=mt, statut=statut,
-            fiabilite=fiab, preuve=preuve, transcript=d, reprise="vibe (reprise de session)",
+            fiabilite=fiab, preuve=preuve, transcript=d, reprise="vibe (resume session)",
             branche_declaree=meta.get("git_branch")))
     return res

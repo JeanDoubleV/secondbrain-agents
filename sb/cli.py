@@ -1,171 +1,150 @@
-"""Command‑line interface for SecondBrain.
+"""Command-line interface.
 
-Implemented subset required for the extraction mission:
-- ``sb version`` – prints package version (fallback to "dev").
-- ``sb collecte`` – runs ``registre.collecter()`` and prints a brief summary.
-- ``sb etat --donnees DIR [--detail]`` – loads instantanes from *DIR*, consolidates and lists sessions.
-- ``sb conflits --donnees DIR`` – lists observed / potential conflicts.
-- ``sb perimes --coffre PATH [--ecart-jours N]`` – reports expired sources.
-- ``sb hook AGENT [DOSSIER]`` – processes a hook event from STDIN.
-- ``sb alertes --donnees DIR`` – simulates alert handling, prints messages.
-
-All commands operate locally; no network activity is performed unless explicitly configured in ``config.json``.
+French command and option names from the first release still work as aliases.
+Everything is local; nothing is sent unless config.json asks for it.
 """
-
 import argparse
-import json
 import sys
 from pathlib import Path
 
-# Local imports
-from . import registre, coordination, alertes, hook, commun
+from . import alertes, commun, coordination, hook, registre
+
+NIVEAUX = {"observe": "CONFLICT", "potentiel": "POSSIBLE", "info": "INFO"}
 
 
-def _print_version() -> None:
-    """Print package version.
-
-    Uses ``importlib.metadata`` when the package is installed; otherwise
-    falls back to ``dev`` for the source checkout.
-    """
+def _print_version(args) -> None:
     try:
         from importlib import metadata
-        version = metadata.version("secondbrain-agents")
+        print(metadata.version("secondbrain-agents"))
     except Exception:
-        version = "dev"
-    print(version)
+        print("dev")
 
 
-def _collecte(args: argparse.Namespace) -> None:
-    """Collect current machine data and emit a short summary.
+def _libelle(statut):
+    return coordination.LIBELLES.get(statut, statut)
 
-    The full instant‑ane JSON is returned by ``registre.collecter()``; for the CLI we
-    only display the number of sessions and a compact status breakdown.
-    """
+
+def _age(secondes):
+    m = max(0, int(secondes // 60))
+    return f"{m}m" if m < 60 else f"{m // 60}h" if m < 1440 else f"{m // 1440}d"
+
+
+def _status(args) -> None:
+    cfg = registre.config()
+    for cle in ("sortie", "pousser"):  # simple consultation : aucune copie, aucun envoi
+        cfg.pop(cle, None)
+    c = coordination.consolider([registre.collecter(cfg)])
+    ouvertes = [s for s in c["sessions"] if coordination.est_vivante(s)]
+    montrees = c["sessions"] if args.all else ouvertes
+    if not c["sessions"]:
+        print(f"No agent session found in the last {cfg['fenetre_jours']} days.")
+        return
+    for s in sorted(montrees, key=lambda s: -(s.get("derniere_activite") or 0)):
+        age = _age(c["maint"] - s["derniere_activite"]) if s.get("derniere_activite") else "?"
+        if s.get("masque"):
+            lieu, titre = "", "(hidden)"
+        else:
+            lieu = Path(s.get("depot") or s.get("cwd") or "").name + (f" ({s['branche']})" if s.get("branche") else "")
+            titre = commun.court(s.get("titre") or "(untitled)", 60)
+        print(f"{s['agent']:<12} {_libelle(s['statut_affiche']):<20} {age:>4}  {commun.court(lieu, 32):<32}  {titre}".rstrip())
+    print(f"{len(ouvertes)} open session(s), {len(c['sessions']) - len(ouvertes)} recent"
+          + ("" if args.all else " (--all to list them)"))
+    for x in coordination.conflits(c["sessions"], c["depots"], c["maint"]):
+        if x["niveau"] == "observe":
+            print(f"CONFLICT in {Path(x['clones'][0]).name}: uncommitted and touched by several sessions: "
+                  + ", ".join(x["fichiers_observes"]))
+
+
+def _collect(args) -> None:
     cfg = registre.config()
     if args.detail:
         cfg["detail"] = args.detail
     if args.diagnostic:
         cfg["diagnostic"] = True
-    instant = registre.collecter(cfg)
-    sessions = instant.get("sessions", [])
-    # Build a simple status count
-    counts = {}
+    sessions = registre.collecter(cfg).get("sessions", [])
+    compte = {}
     for s in sessions:
-        st = s.get("statut", "?")
-        counts[st] = counts.get(st, 0) + 1
-    print(f"Collecte : {len(sessions)} session(s)")
-    for st, nb in sorted(counts.items()):
-        print(f"  {st}: {nb}")
+        compte[s.get("statut", "?")] = compte.get(s.get("statut", "?"), 0) + 1
+    print(f"Collected {len(sessions)} session(s)")
+    for st, nb in sorted(compte.items()):
+        print(f"  {_libelle(st)}: {nb}")
 
 
-def _dossier(chemin: str) -> Path:
-    d = Path(chemin).expanduser()
+def _consolide(args):
+    d = Path(args.data).expanduser() if args.data else commun.dossier_etat() / "export"
     if not d.is_dir():
-        sys.exit(f"sb : dossier introuvable : {chemin}")
-    return d
+        sys.exit(f"sb: folder not found: {d}" + ("" if args.data else " (run 'sb collect' first)"))
+    return coordination.consolider(coordination.charger(str(d)))
 
 
-def _etat(args: argparse.Namespace) -> None:
-    data_dir = _dossier(args.donnees)
-    instantanes = coordination.charger(str(data_dir))
-    consolid = coordination.consolider(instantanes)
-    sessions = consolid.get("sessions", [])
-    detail = args.detail
-    for s in sessions:
-        line = f"{s.get('machine')}/{s.get('agent')}: {s.get('statut_affiche')}"
-        if detail:
-            line += f" | title={s.get('titre')} cwd={s.get('cwd')}"
-        print(line)
-
-
-def _conflits(args: argparse.Namespace) -> None:
-    data_dir = _dossier(args.donnees)
-    instantanes = coordination.charger(str(data_dir))
-    consolid = coordination.consolider(instantanes)
-    conflits = coordination.conflits(consolid.get("sessions", []), consolid.get("depots", {}), consolid.get("maint"))
-    for c in conflits:
-        ligne = f"{c['niveau'].upper():9} sessions={len(c['sessions'])} machines={','.join(c['machines'])} fichiers_communs={len(c['fichiers_observes'])}"
+def _list(args) -> None:
+    for s in _consolide(args)["sessions"]:
+        ligne = f"{s.get('machine')}/{s.get('agent')}: {_libelle(s.get('statut_affiche'))}"
         if args.detail:
-            ligne += f" depot={c['depot']} fichiers=[{', '.join(c['fichiers_observes'])}]"
+            ligne += f" | title={s.get('titre')} cwd={s.get('cwd')}"
         print(ligne)
 
 
-def _perimes(args: argparse.Namespace) -> None:
-    coffre_path = Path(args.coffre).expanduser()
-    projs = coordination.projets(str(coffre_path))
-    maint = commun.maintenant()
-    perimes = coordination.perimes(projs, maint, ecart_jours=args.ecart_jours)
-    for p in perimes:
+def _conflicts(args) -> None:
+    c = _consolide(args)
+    for x in coordination.conflits(c["sessions"], c["depots"], c["maint"]):
+        ligne = (f"{NIVEAUX[x['niveau']]:9} sessions={len(x['sessions'])} machines={','.join(x['machines'])} "
+                 f"shared_files={len(x['fichiers_observes'])}")
+        if args.detail:
+            ligne += f" repo={x['depot']} files=[{', '.join(x['fichiers_observes'])}]"
+        print(ligne)
+
+
+def _stale(args) -> None:
+    projets = coordination.projets(str(Path(args.vault).expanduser()))
+    for p in coordination.perimes(projets, commun.maintenant(), ecart_jours=args.days):
         print(f"{p['projet']}: {p['source']} -> {p['date']} (ref {p['reference']})")
 
 
-def _hook(args: argparse.Namespace) -> None:
-    sortie = str(Path(args.dossier).expanduser()) if args.dossier else None
-    # ``hook.main`` returns an exit code; we forward it.
-    rc = hook.main(args.agent, sortie)
-    sys.exit(rc)
+def _hook(args) -> None:
+    sys.exit(hook.main(args.agent, str(Path(args.folder).expanduser()) if args.folder else None))
 
 
-def _alertes(args: argparse.Namespace) -> None:
-    data_dir = _dossier(args.donnees)
+def _alerts(args) -> None:
     # Ne passe pas par ``alertes.traiter`` : il marquerait ces alertes comme déjà envoyées.
-    nouvelles = alertes.a_envoyer(coordination.consolider(coordination.charger(str(data_dir))), set())
+    nouvelles = alertes.a_envoyer(_consolide(args), set())
     for cle, texte in nouvelles:
-        print(texte if args.detail else cle.split(":", 1)[0])
-    print(f"{len(nouvelles)} alerte(s), aucune envoyée")
+        print(texte if args.detail else {"validation": "approval", "conflit": "conflict"}[cle.split(":", 1)[0]])
+    print(f"{len(nouvelles)} alert(s), none sent")
 
 
 def main(argv=None) -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")  # console Windows cp1252
-    parser = argparse.ArgumentParser(prog="sb", description="SecondBrain command‑line interface")
-    sub = parser.add_subparsers(dest="cmd", required=True)
+    parser = argparse.ArgumentParser(prog="sb", description="See your coding-agent sessions and the files they share.")
+    sub = parser.add_subparsers(dest="cmd", required=True, metavar="command")
 
-    # version
-    sub.add_parser("version", help="affiche la version du paquet")
+    def commande(nom, func, aide, *alias, donnees=None):
+        p = sub.add_parser(nom, aliases=alias, help=aide, description=aide)
+        p.set_defaults(func=func)
+        if donnees:
+            p.add_argument("--data", "--donnees", metavar="DIR", help="snapshot folder (default: ~/.secondbrain/export)")
+            p.add_argument("--detail", action="store_true", help=donnees)
+        return p
 
-    # collecte
-    sub_collecte = sub.add_parser("collecte", help="collecte locale et résume")
-    sub_collecte.add_argument("--detail", choices=["minimal", "complet"], help="contenu de l'instantané exporté (défaut : config.json, sinon minimal)")
-    sub_collecte.add_argument("--diagnostic", action="store_true", help="conserve le texte complet des exceptions")
-    sub_collecte.set_defaults(func=_collecte)
-
-    # etat
-    sub_etat = sub.add_parser("etat", help="consolide les instantanés d'un dossier")
-    sub_etat.add_argument("--donnees", required=True, help="dossier contenant les *.json exportés")
-    sub_etat.add_argument("--detail", action="store_true", help="affiche les champs sensibles")
-    sub_etat.set_defaults(func=_etat)
-
-    # conflits
-    sub_conflits = sub.add_parser("conflits", help="liste les conflits observés / potentiels")
-    sub_conflits.add_argument("--donnees", required=True, help="dossier contenant les instantanés")
-    sub_conflits.add_argument("--detail", action="store_true", help="affiche dépôt et fichiers")
-    sub_conflits.set_defaults(func=_conflits)
-
-    # perimes
-    sub_perimes = sub.add_parser("perimes", help="détecte les sources périmées d'un coffre")
-    sub_perimes.add_argument("--coffre", required=True, help="chemin du coffre Obsidian")
-    sub_perimes.add_argument("--ecart-jours", type=int, default=3, help="écart en jours pour considérer une source comme périmée")
-    sub_perimes.set_defaults(func=_perimes)
-
-    # hook
-    sub_hook = sub.add_parser("hook", help="traite un événement de hook d'agent depuis STDIN")
-    sub_hook.add_argument("agent", help="nom de l'agent (ex. claude-code)")
-    sub_hook.add_argument("dossier", nargs="?", help="dossier de sortie (optionnel)")
-    sub_hook.set_defaults(func=_hook)
-
-    # alertes
-    sub_alertes = sub.add_parser("alertes", help="liste les alertes sans les envoyer")
-    sub_alertes.add_argument("--donnees", required=True, help="dossier contenant les instantanés")
-    sub_alertes.add_argument("--detail", action="store_true", help="affiche le texte des alertes")
-    sub_alertes.set_defaults(func=_alertes)
+    commande("status", _status, "scan this machine and show open sessions and conflicts").add_argument(
+        "--all", action="store_true", help="also show recent sessions that are no longer open")
+    p = commande("collect", _collect, "scan this machine and write a snapshot", "collecte")
+    p.add_argument("--detail", choices=["minimal", "full", "complet"], help="snapshot content (default: config.json, else minimal)")
+    p.add_argument("--diagnostic", action="store_true", help="keep full error messages")
+    commande("list", _list, "list sessions from the snapshots of one or more machines", "etat", donnees="show titles and paths")
+    commande("conflicts", _conflicts, "list conflicts from snapshots", "conflits", donnees="show repository and file names")
+    commande("alerts", _alerts, "list pending alerts without sending them", "alertes", donnees="show the alert text")
+    p = commande("stale", _stale, "find outdated project notes in an Obsidian-style vault", "perimes")
+    p.add_argument("--vault", "--coffre", required=True, metavar="DIR", help="vault folder")
+    p.add_argument("--days", "--ecart-jours", type=int, default=3, help="days before a note counts as outdated (default: 3)")
+    p = commande("hook", _hook, "handle an agent hook event read from stdin")
+    p.add_argument("agent", help="agent name, for example claude-code")
+    p.add_argument("folder", nargs="?", help="snapshot folder")
+    commande("version", _print_version, "print the version")
 
     args = parser.parse_args(argv)
-    if args.cmd == "version":
-        _print_version()
-    else:
-        # delegate to command‑specific function
-        args.func(args)
+    args.func(args)
 
 
 if __name__ == "__main__":

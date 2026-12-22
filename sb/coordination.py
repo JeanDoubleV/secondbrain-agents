@@ -11,10 +11,10 @@ from .coffre import date_citee_max, perimes, projets, rattacher  # noqa: F401  (
 SEUIL_FRAIS = 900          # une machine non observée depuis 15 min est « inaccessible »
 FENETRE_CONFLIT = 4 * 3600  # activité récente prise en compte pour les conflits
 VIVANTS = ("en-cours", "attente-validation", "attente-reponse")
-LIBELLES = {"en-cours": "en cours", "attente-validation": "attend une validation",
-            "attente-reponse": "attend une réponse", "bloque": "bloquée", "pause": "en pause",
-            "termine": "terminée", "interrompu": "interrompue", "arrete": "arrêtée (fin non qualifiée)",
-            "inaccessible": "inaccessible", "inconnu": "inconnu"}
+LIBELLES = {"en-cours": "running", "attente-validation": "waiting for approval",
+            "attente-reponse": "waiting for you", "bloque": "blocked", "pause": "paused",
+            "termine": "finished", "interrompu": "interrupted", "arrete": "stopped",
+            "inaccessible": "unreachable", "inconnu": "unknown"}
 
 
 # ---------- chargement et fusion ----------

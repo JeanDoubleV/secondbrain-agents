@@ -16,6 +16,9 @@ EXCLURE_DEFAUT = ["*/private-work", "*/private-work/*"]
 
 def config():
     c = commun.lire_json(commun.dossier_etat() / "config.json") or {}
+    for en, fr in (("output", "sortie"), ("push", "pousser"), ("exclude", "exclure")):
+        if en in c:
+            c[fr] = c.pop(en)
     c.setdefault("exclure", EXCLURE_DEFAUT)
     c.setdefault("fenetre_jours", 7)
     c.setdefault("retention_jours", 90)
@@ -124,7 +127,7 @@ def _minimal(instant, diagnostic=False):
 
 
 def _exporter(instant, cfg):
-    exporte = instant if cfg.get("detail") == "complet" else _minimal(instant, cfg.get("diagnostic") is True)
+    exporte = instant if cfg.get("detail") in ("full", "complet") else _minimal(instant, cfg.get("diagnostic") is True)
     texte = json.dumps(exporte, ensure_ascii=False, indent=1, default=str)
     nom = instant["machine"]["nom"]
     commun.ecrire_atomique(commun.dossier_etat() / "export" / f"{nom}.json", texte)
