@@ -1,10 +1,10 @@
-"""Interface commune des adaptateurs.
+"""Common interface of the adapters.
 
-Chaque module expose :
-  NOM, FOURNISSEUR, CAPACITES (dict : fonctionnalité -> ce qui est réellement pris en charge)
+Each module exposes:
+  NOM, FOURNISSEUR, CAPACITES (dict: feature -> what is actually supported)
   detecter(procs) -> {installe, version, racine, ...}
-  sessions(procs, depuis) -> [dict produit par commun.session()]
-Ajouter un agent = ajouter un module à la liste ; en retirer un = l'enlever, l'historique reste.
+  sessions(procs, depuis) -> [dict built by commun.session()]
+To add an agent, add a module to the list; to drop one, remove it: its history is kept.
 """
 from . import antigravity, claude, codex, freebuff, gemini, opencode, vibe
 

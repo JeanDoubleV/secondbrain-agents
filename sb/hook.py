@@ -1,9 +1,9 @@
-"""Hooks d'agents (Claude Code : SessionStart, SessionEnd).
+"""Agent hooks (Claude Code: SessionStart, SessionEnd).
 
-- Enregistre l'événement dans ~/.secondbrain/evenements.jsonl (lu par l'adaptateur : fin explicite).
-- Au démarrage : imprime un avertissement si d'autres sessions sont ouvertes sur le même dépôt
-  (Claude Code ajoute la sortie standard de SessionStart au contexte de la session).
-Ne doit jamais gêner l'agent : toute erreur est avalée, code de sortie 0.
+- Records the event in ~/.secondbrain/evenements.jsonl (read by the adapter: explicit end).
+- On start: prints a warning if other sessions are open on the same repository
+  (Claude Code adds the standard output of SessionStart to the session context).
+Must never get in the agent's way: every error is swallowed, exit code 0.
 """
 import json
 import os
@@ -18,7 +18,7 @@ def _journal(ev):
 
 
 def evenements(agent):
-    """{id_natif: dernier événement} pour un agent."""
+    """{id_natif: last event} for one agent."""
     res = {}
     try:
         with open(commun.dossier_etat() / "evenements.jsonl", encoding="utf-8") as f:
@@ -40,15 +40,15 @@ def avertissement(cwd, id_natif, donnees, maint, agent="claude-code"):
     if not cle:
         return ""
     c = co.consolider(co.charger(donnees), maint)
-    # l'export minimal n'a pas d'id_natif : reconnaître la session courante par sa clé
+    # the minimal export has no id_natif: recognise the current session by its key
     propre = commun.empreinte((commun.lire_json(commun.dossier_etat() / "machine.json") or {}).get("machine_id"), agent, id_natif)
     autres = [s for s in c["sessions"] if not s.get("masque") and s.get("id_natif") != id_natif
               and s["cle"] != propre
               and {cle, commun.jeton(cle)} & {s.get("racine_git"), s.get("depot")} and co.est_vivante(s)]
     if not autres:
         return ""
-    sale = {f.replace("\\", "/").lower(): f for f in g.get("modifies", [])}  # minuscules -> nom d'origine
-    par_jeton = {commun.jeton(f): nom for f, nom in sale.items()}  # seuls nos propres noms de fichiers sont retrouvés
+    sale = {f.replace("\\", "/").lower(): f for f in g.get("modifies", [])}  # lowercase -> original name
+    par_jeton = {commun.jeton(f): nom for f, nom in sale.items()}  # only our own file names can be recovered
     L = [f"SecondBrain : {len(autres)} other session(s) open on this repository ({os.path.basename(g['depot'])}). "
          "Do not edit the files they touched without the user's approval; tell the user about the overlap."]
     for s in sorted(autres, key=lambda s: -(s.get("derniere_activite") or 0))[:8]:
@@ -74,6 +74,6 @@ def main(agent, donnees):
             texte = avertissement(p.get("cwd"), p.get("session_id"), donnees, ev["ts"], agent)
             if texte:
                 print(texte)
-    except Exception:  # ponytail: erreurs silencieuses par principe ; diagnostic = lancer « sb hook » à la main
+    except Exception:  # errors are silent on purpose; to diagnose, run "sb hook" by hand
         pass
     return 0

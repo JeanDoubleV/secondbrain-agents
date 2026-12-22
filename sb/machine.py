@@ -1,4 +1,4 @@
-"""Identité stable de la machine et liste des processus (Windows et Linux)."""
+"""Stable machine identity and process list (Windows and Linux)."""
 import json
 import os
 import platform
@@ -25,7 +25,7 @@ def identite():
 
 
 def _ip_tailscale():
-    """Adresses Tailscale de la machine : servent à nommer l'origine des sessions SSH."""
+    """Tailscale addresses of the machine: used to name the origin of SSH sessions."""
     try:
         r = subprocess.run(["tailscale", "ip"], capture_output=True, text=True, timeout=5, **commun.SANS_FENETRE)
         return r.stdout.split() if r.returncode == 0 else []
@@ -37,8 +37,8 @@ _FILTRE = "claude|codex|gemini|vibe|node|opencode|freebuff|agy|antigravity"
 
 
 def processus():
-    """[{pid, ppid, nom, cmd, debut (epoch), ssh}] des processus susceptibles d'être des agents."""
-    if os.environ.get("SB_PROCESSUS"):  # tests : liste fournie en JSON
+    """[{pid, ppid, nom, cmd, debut (epoch), ssh}] of processes that may be agents."""
+    if os.environ.get("SB_PROCESSUS"):  # tests: list given as JSON
         with open(os.environ["SB_PROCESSUS"], encoding="utf-8") as f:
             return json.load(f)
     if os.name == "nt":

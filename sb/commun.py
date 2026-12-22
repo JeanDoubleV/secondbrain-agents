@@ -1,4 +1,4 @@
-"""Outils partagés : temps, chemins, lecture prudente, écriture atomique."""
+"""Shared helpers: time, paths, careful reads, atomic writes."""
 import datetime as _dt
 import fnmatch
 import hashlib
@@ -6,7 +6,7 @@ import json
 import os
 import pathlib
 
-# Windows : aucune fenêtre de console pour les sous-processus (exécution en tâche planifiée)
+# Windows: no console window for subprocesses (when run as a scheduled task)
 SANS_FENETRE = {"creationflags": 0x08000000} if os.name == "nt" else {}
 
 STATUTS = ("en-cours", "attente-validation", "attente-reponse", "bloque", "pause",
@@ -14,7 +14,7 @@ STATUTS = ("en-cours", "attente-validation", "attente-reponse", "bloque", "pause
 
 
 def accueil() -> pathlib.Path:
-    """Dossier personnel ; SB_HOME permet aux tests de simuler une machine."""
+    """Home folder; SB_HOME lets the tests simulate a machine."""
     return pathlib.Path(os.environ.get("SB_HOME") or pathlib.Path.home())
 
 
@@ -56,7 +56,7 @@ def local(ts, fmt="%d/%m %H:%M"):
 
 
 def norm(chemin):
-    """Chemin comparable : sans préfixe \\\\?\\, séparateurs unifiés, casse ignorée sous Windows."""
+    """Comparable path: no \\\\?\\ prefix, unified separators, case ignored on Windows."""
     if not chemin:
         return ""
     c = str(chemin)
@@ -74,8 +74,8 @@ def sous(chemin, racine):
 
 
 def dans_depot(fichier, depot):
-    """Chemin comparable à la racine donnée par Git, qui résout liens et noms courts Windows (RUNNER~1)."""
-    if depot and not sous(fichier, depot) and not norm(fichier).startswith("//"):  # jamais d'accès réseau
+    """Path comparable to the root given by Git, which resolves links and Windows short names (RUNNER~1)."""
+    if depot and not sous(fichier, depot) and not norm(fichier).startswith("//"):  # never touch the network
         reel = os.path.realpath(fichier)
         if sous(reel, depot):
             return norm(reel)
@@ -92,12 +92,12 @@ def empreinte(*parties):
 
 
 def jeton(valeur):
-    """Empreinte d'un dépôt pour l'export minimal. Opaque, pas anonyme : une valeur devinable se retrouve par essais."""
+    """Repository hash for the minimal export. Opaque, not anonymous: a guessable value can be found by trial."""
     return empreinte("export", valeur)
 
 
 def jeton_fichier(fichier, depot):
-    """Empreinte du chemin relatif au clone, casse ignorée : identique d'un clone à l'autre."""
+    """Hash of the path relative to the clone, case ignored: the same in every clone."""
     f, d = norm(fichier), norm(depot)
     return jeton((f[len(d) + 1:] if d and f.startswith(d + "/") else f).lower())
 
@@ -118,7 +118,7 @@ def ecrire_atomique(chemin, texte):
 
 
 def fin_fichier(chemin, octets=262144):
-    """Dernières lignes d'un gros fichier, sans tout charger."""
+    """Last lines of a large file, without loading all of it."""
     with open(chemin, "rb") as f:
         f.seek(0, 2)
         taille = f.tell()

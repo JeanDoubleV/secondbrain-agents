@@ -1,7 +1,7 @@
-"""Collecte locale -> registre SQLite de la machine -> instantané JSON exportable.
+"""Local scan -> SQLite registry of the machine -> exportable JSON snapshot.
 
-Propriété : la base ~/.secondbrain/registre.sqlite n'est écrite que par le collecteur de sa machine.
-Seul l'instantané JSON (un fichier par machine, un seul écrivain) circule entre machines.
+Ownership: ~/.secondbrain/registre.sqlite is only written by the collector of its own machine.
+Only the JSON snapshot (one file per machine, one writer) travels between machines.
 """
 import json
 import sqlite3
@@ -54,7 +54,7 @@ def collecter(cfg=None):
         try:
             agents[a.NOM] = {**a.detecter(procs), "capacites": a.CAPACITES}
             trouvees = a.sessions(procs, depuis)
-        except Exception as e:  # un adaptateur cassé ne doit pas bloquer les autres
+        except Exception as e:  # a broken adapter must not block the others
             agents[a.NOM] = {"erreur": repr(e), "capacites": a.CAPACITES}
             continue
         for s in trouvees:
@@ -89,7 +89,7 @@ def _enregistrer(sessions, maint):
                             s["statut"], maint, s.get("preuve")))
             db.execute("insert or replace into sessions values(?,?,?,?,?)",
                        (s["cle"], s["statut"], s.get("derniere_activite"), maint, json.dumps(s, ensure_ascii=False)))
-        # sessions sorties de la fenêtre sans fin observée : on garde leur dernier état, sans l'inventer
+        # sessions out of the window with no observed end: keep their last known state, never guess one
         limite = maint - config()["retention_jours"] * 86400
         db.execute("delete from sessions where coalesce(derniere_activite, observe_le) < ?", (limite,))
         rows = db.execute("select id,cle,avant,apres,horodatage,preuve from transitions where horodatage >= ? order by horodatage",
@@ -98,14 +98,14 @@ def _enregistrer(sessions, maint):
     return [dict(zip(("id", "cle", "avant", "apres", "horodatage", "preuve"), r)) for r in rows]
 
 
-# Liste blanche : tout champ absent d'ici (titre, cwd, preuve, transcript, reprise, id_natif, pid, ssh, branche...)
-# reste sur la machine. Un champ ajouté par un adaptateur n'est donc jamais exporté par accident.
+# Allowlist: any field missing from here (titre, cwd, preuve, transcript, reprise, id_natif, pid, ssh, branche...)
+# stays on the machine. A field added by an adapter is therefore never exported by accident.
 _SESSION_EXPORT = ("cle", "agent", "fournisseur", "machine", "machine_id", "statut", "fiabilite",
                    "debut", "derniere_activite", "observe_le", "masque")
 
 
 def _minimal(instant, diagnostic=False):
-    """Copie exportable. Dépôts et fichiers deviennent des empreintes : les conflits restent détectables par égalité."""
+    """Exportable copy. Repositories and files become hashes: conflicts can still be found by equality."""
     def session(s):
         r = {k: s[k] for k in _SESSION_EXPORT if k in s}
         r.update({k: commun.jeton(s[k]) for k in ("depot", "origine", "racine_git") if s.get(k)})
@@ -115,7 +115,7 @@ def _minimal(instant, diagnostic=False):
     def agent(a):
         r = {k: a[k] for k in ("installe", "capacites") if k in a}
         if "erreur" in a:
-            r["erreur"] = a["erreur"] if diagnostic else "masquée"
+            r["erreur"] = a["erreur"] if diagnostic else "hidden"
         return r
 
     return {**{k: instant[k] for k in ("format", "genere", "processus_agents")}, "detail": "minimal",

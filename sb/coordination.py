@@ -1,15 +1,15 @@
-"""Consolidation des instantanés de toutes les machines, conflits, péremption, tableau de bord.
+"""Merges the snapshots of all machines and finds conflicts.
 
-Fonctions déterministes : aucun LLM. Le tableau est régénéré entièrement à chaque passage.
+Deterministic functions: no LLM.
 """
 import glob
 import os
 
 from . import commun
-from .coffre import date_citee_max, perimes, projets, rattacher  # noqa: F401  (API historique)
+from .coffre import date_citee_max, perimes, projets, rattacher  # noqa: F401  (kept for compatibility)
 
-SEUIL_FRAIS = 900          # une machine non observée depuis 15 min est « inaccessible »
-FENETRE_CONFLIT = 4 * 3600  # activité récente prise en compte pour les conflits
+SEUIL_FRAIS = 900          # a machine not seen for 15 min is "unreachable"
+FENETRE_CONFLIT = 4 * 3600  # recent activity taken into account for conflicts
 VIVANTS = ("en-cours", "attente-validation", "attente-reponse")
 LIBELLES = {"en-cours": "running", "attente-validation": "waiting for approval",
             "attente-reponse": "waiting for you", "bloque": "blocked", "pause": "paused",
@@ -17,7 +17,7 @@ LIBELLES = {"en-cours": "running", "attente-validation": "waiting for approval",
             "inaccessible": "unreachable", "inconnu": "unknown"}
 
 
-# ---------- chargement et fusion ----------
+# ---------- loading and merging ----------
 def charger(dossier):
     res = []
     for f in sorted(glob.glob(os.path.join(dossier, "*.json"))):
@@ -39,18 +39,18 @@ def consolider(instantanes, maint=None):
         machines[m["machine_id"]] = {**m, "genere": inst["genere"], "frais": frais, "agents": inst.get("agents", {})}
         depots.update(inst.get("depots") or {})
         for t in inst.get("transitions") or []:
-            transitions[t["id"]] = t  # même id = même événement : pas de doublon après resynchronisation
+            transitions[t["id"]] = t  # same id = same event: no duplicate after a resync
         for s in inst.get("sessions") or []:
             s = dict(s)
             s["statut_affiche"] = s.get("statut")
             if not frais and (s.get("statut") in VIVANTS or s.get("pid")):
                 s["statut_affiche"] = "inaccessible"
-                s["preuve"] = (s.get("preuve") or "") + f" ; machine non observée depuis {commun.local(inst['genere'])}"
+                s["preuve"] = (s.get("preuve") or "") + f"; machine not seen since {commun.local(inst['genere'])}"
             anc = sessions.get(s["cle"])
             if not anc or (anc.get("observe_le") or 0) <= (s.get("observe_le") or 0):
                 sessions[s["cle"]] = s
     ip = {a: m["nom"] for m in machines.values() for a in m.get("ip_tailscale") or []}
-    for s in sessions.values():  # origine d'une session SSH : machine dont l'adresse Tailscale a ouvert la connexion
+    for s in sessions.values():  # origin of an SSH session: the machine whose Tailscale address opened the connection
         if s.get("origine_ssh"):
             s["machine_origine"] = ip.get(s["origine_ssh"].split()[0], s["origine_ssh"].split()[0])
     return {"machines": machines, "sessions": list(sessions.values()),
@@ -61,12 +61,12 @@ def est_vivante(s):
     return s.get("statut_affiche") in VIVANTS or (s.get("pid") and s.get("statut_affiche") not in ("inaccessible", "arrete"))
 
 
-# ---------- conflits ----------
+# ---------- conflicts ----------
 def conflits(sessions, depots, maint):
     actives = [s for s in sessions if not s.get("masque") and s.get("depot")
                and (est_vivante(s) or maint - (s.get("derniere_activite") or 0) < FENETRE_CONFLIT)]
-    # Un même dépôt peut être cloné sur plusieurs machines : on regroupe par URL origin,
-    # et on compare les fichiers par chemin relatif à la racine de chaque clone.
+    # One repository can be cloned on several machines: group by root commit, else origin URL,
+    # and compare files by their path relative to the root of each clone.
     par_depot = {}
     for s in actives:
         par_depot.setdefault(s.get("racine_git") or s.get("origine") or s["depot"], []).append(s)

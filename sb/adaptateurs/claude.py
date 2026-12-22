@@ -1,7 +1,7 @@
-"""Claude Code (vérifié sur 2.1.330 à 2.1.332, Windows).
+"""Claude Code (checked on 2.1.330 to 2.1.332, Windows).
 
-Sources : ~/.claude/sessions/<pid>.json (état publié par chaque CLI vivant : busy/idle/shell,
-procStart pour écarter la réutilisation d'un PID) et ~/.claude/projects/<cwd>/<id>.jsonl (transcript).
+Sources: ~/.claude/sessions/<pid>.json (state published by each live CLI: busy/idle/shell,
+procStart to rule out a reused PID) and ~/.claude/projects/<cwd>/<id>.jsonl (transcript).
 """
 import glob
 import json
@@ -14,15 +14,15 @@ session = commun.session
 NOM = "claude-code"
 FOURNISSEUR = "anthropic"
 CAPACITES = {
-    "etat_vivant": "oui : sessions/<pid>.json (busy, idle, shell)",
-    "pid": "oui, vérifié par l'heure de démarrage du processus",
-    "transcript": "oui : projects/<cwd>/<id>.jsonl",
-    "titre": "oui (ai-title, custom-title)",
-    "modele": "oui (messages assistant)",
-    "fichiers_modifies": "oui (outils Edit, Write, MultiEdit, NotebookEdit)",
-    "fin_explicite": "oui si le hook SessionEnd est installé (sb hook)",
-    "hooks": "oui : SessionStart, Notification (permission), SessionEnd installés via sb hook",
-    "attente_validation": "oui (hook Notification de type permission)",
+    "etat_vivant": "yes: sessions/<pid>.json (busy, idle, shell)",
+    "pid": "yes, checked against the process start time",
+    "transcript": "yes: projects/<cwd>/<id>.jsonl",
+    "titre": "yes (ai-title, custom-title)",
+    "modele": "yes (assistant messages)",
+    "fichiers_modifies": "yes (tools: Edit, Write, MultiEdit, NotebookEdit)",
+    "fin_explicite": "yes if the SessionEnd hook is installed (sb hook)",
+    "hooks": "yes: SessionStart, Notification (permission), SessionEnd through sb hook",
+    "attente_validation": "yes (Notification hook of type permission)",
     "reprise": "claude --resume <id>",
 }
 _ETATS = {"busy": ("en-cours", "certain"), "shell": ("en-cours", "probable"),
@@ -37,9 +37,9 @@ def racine():
 def _est_cli(p):
     nom = (p.get("nom") or "").lower()
     cmd = p.get("cmd") or ""
-    if "--type=" in cmd or "WindowsApps" in cmd:  # application de bureau (Electron)
+    if "--type=" in cmd or "WindowsApps" in cmd:  # desktop app (Electron)
         return False
-    # nom de l'exécutable seulement : les shells lancés par Claude contiennent aussi « claude » dans leur ligne de commande
+    # executable name only: shells started by Claude also have "claude" in their command line
     return nom in ("claude", "claude.exe") or "claude-code/cli" in cmd.replace("\\", "/")
 
 
@@ -119,7 +119,7 @@ def sessions(procs, depuis):
 
     from ..hook import evenements
     evs = evenements(NOM)
-    # 1. État publié par les CLI vivants
+    # 1. State published by live CLIs
     for f in glob.glob(str(r / "sessions" / "*.json")):
         e = commun.lire_json(f) or {}
         pid, sid = e.get("pid"), e.get("sessionId")
@@ -129,28 +129,28 @@ def sessions(procs, depuis):
         debut_proc = int(e["procStart"]) / 1e7 - 11644473600 if str(e.get("procStart", "")).isdigit() and int(e["procStart"]) > 1e16 else None
         if p and p.get("ticks") is not None and str(e.get("procStart", "")).isdigit() and int(e["procStart"]) < 1e16:
             if int(e["procStart"]) != p["ticks"]:
-                p = None  # Linux : procStart = ticks depuis le démarrage
+                p = None  # Linux: procStart = ticks since boot
         elif p and debut_proc and p.get("debut") and abs(p["debut"] - debut_proc) > 120:
-            p = None  # PID réutilisé par un autre processus
+            p = None  # PID reused by another process
         if p:
             statut, fiab = _ETATS.get(e.get("status"), ("inconnu", "supposition"))
-            preuve = f"sessions/{os.path.basename(f)} status={e.get('status')} (maj {commun.local((e.get('statusUpdatedAt') or 0) / 1000)}), PID {pid} vivant"
+            preuve = f"sessions/{os.path.basename(f)} status={e.get('status')} (updated {commun.local((e.get('statusUpdatedAt') or 0) / 1000)}), PID {pid} alive"
             n = evs.get(sid) or {}
             if (n.get("evenement") == "Notification" and "permission" in str(n.get("raison")).lower()
                     and (n.get("ts") or 0) >= (commun.mtime(_transcript(sid) or "") or 0) - 5 and e.get("status") != "busy"):
-                statut, fiab, preuve = "attente-validation", "certain", f"hook Notification : {n.get('raison')} à {commun.local(n['ts'])}"
+                statut, fiab, preuve = "attente-validation", "certain", f"Notification hook: {n.get('raison')} at {commun.local(n['ts'])}"
             ajouter(sid, e, p, statut, fiab, preuve)
-    # 2. CLI vivants sans état publié (ex. --resume après mise à jour)
+    # 2. Live CLIs without a published state (e.g. --resume after an update)
     for p in vivants.values():
         m = re.search(r"--resume[ =]([0-9a-f-]{36})", p.get("cmd") or "")
         if m:
-            ajouter(m.group(1), None, p, "inconnu", "certain", f"PID {p['pid']} vivant (--resume), aucun état publié")
+            ajouter(m.group(1), None, p, "inconnu", "certain", f"PID {p['pid']} alive (--resume), no published state")
     orphelins = [p for p in vivants.values() if p["pid"] not in {s["pid"] for s in res}]
     for p in orphelins:
         res.append(session(id_natif=f"pid-{p['pid']}-{int(p.get('debut') or 0)}", agent=NOM, fournisseur=FOURNISSEUR,
                            pid=p["pid"], processus_debut=p.get("debut"), statut="inconnu", fiabilite="certain",
-                           preuve=f"PID {p['pid']} vivant, session non identifiable", via_ssh=bool(p.get("ssh"))))
-    # 3. Transcripts récents sans processus (fin explicite si le hook SessionEnd l'a enregistrée)
+                           preuve=f"PID {p['pid']} alive, session cannot be identified", via_ssh=bool(p.get("ssh"))))
+    # 3. Recent transcripts without a process (explicit end if the SessionEnd hook recorded it)
     fins = evs
     for tr in glob.glob(str(r / "projects" / "*" / "*.jsonl")):
         mt = commun.mtime(tr)
@@ -159,7 +159,7 @@ def sessions(procs, depuis):
             e = fins.get(sid) or {}
             if e.get("evenement") == "SessionEnd" and (e.get("ts") or 0) >= mt - 120:
                 ajouter(sid, statut="termine", fiab="certain",
-                        preuve=f"fin déclarée par le hook SessionEnd ({e.get('raison')}) à {commun.local(e['ts'])}")
+                        preuve=f"end reported by the SessionEnd hook ({e.get('raison')}) at {commun.local(e['ts'])}")
             else:
-                ajouter(sid, preuve=f"aucun processus ; transcript modifié {commun.local(mt)}")
+                ajouter(sid, preuve=f"no process; transcript modified {commun.local(mt)}")
     return res

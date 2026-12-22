@@ -1,8 +1,8 @@
-"""Transport facultatif de l'instantané entre machines (dossier local ou SSH).
+"""Optional transport of the snapshot between machines (local folder or SSH).
 
-Rien n'est jamais transmis sans configuration : `pousser()` n'est appelé que si la
-configuration contient une clé `pousser`. Hors ligne, échec silencieux et nouvel
-essai à la collecte suivante ; rien n'est perdu car l'instantané est complet.
+Nothing is ever sent without configuration: `pousser()` is only called if the
+configuration has a `push` key. Offline, it fails silently and tries again at the
+next collection; nothing is lost because the snapshot is complete.
 """
 import subprocess
 
@@ -10,8 +10,8 @@ from . import commun
 
 
 def pousser(cible, nom, texte):
-    """Machine occasionnelle : dépose son instantané chez le serveur (« utilisateur@hôte » par SSH, ou dossier local).
-    Hors ligne : échec silencieux, nouvel essai à la collecte suivante ; rien n'est perdu (l'instantané est complet)."""
+    """Occasional machine: drops its snapshot on the server ("user@host" over SSH, or a local folder).
+    Offline: fails silently and tries again at the next collection."""
     if "@" not in cible:
         commun.ecrire_atomique(f"{cible}/{nom}.json", texte)
         return True

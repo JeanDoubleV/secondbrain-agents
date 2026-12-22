@@ -1,8 +1,8 @@
-"""Mistral Vibe (vérifié : vibe 3.1.4, Windows).
+"""Mistral Vibe (checked: vibe 3.1.4, Windows).
 
-Sources : ~/.vibe/logs/session/unified/<id>/meta.json (début, fin, répertoire, branche, modèle)
-et ~/.vibe/logs/session/active/.registry (sessions ouvertes selon Vibe).
-Les données restent lisibles après la fin de l'abonnement : rien n'est stocké chez Mistral par l'adaptateur.
+Sources: ~/.vibe/logs/session/unified/<id>/meta.json (start, end, directory, branch, model)
+and ~/.vibe/logs/session/active/<id>.lock.json (sessions Vibe considers open).
+The data stays readable after a subscription ends: the adapter stores nothing at Mistral.
 """
 import glob
 import json
@@ -15,16 +15,16 @@ session = commun.session
 NOM = "mistral-vibe"
 FOURNISSEUR = "mistral"
 CAPACITES = {
-    "etat_vivant": "oui : verrou active/<id>.lock.json (PID) + dernier enregistrement du journal (receipt_succeeded = tour fini)",
-    "pid": "oui (process_id du verrou, vérifié par l'heure de démarrage)",
-    "transcript": "oui : logs/session/unified/<id>/ (journal, chunks)",
-    "titre": "oui si renseigné (meta.title)",
-    "modele": "oui (meta.config.active_model)",
-    "fichiers_modifies": "non implémenté",
-    "fin_explicite": "partiel : disparition du verrou (fin normale ou non, indistinctes)",
-    "hooks": "oui : hooks.toml (pre_tool utilisé pour la garde forge) ; autres types à vérifier",
-    "attente_validation": "non détectée",
-    "reprise": "vibe --continue / reprise par session (pointeurs continue-pointers)",
+    "etat_vivant": "yes: active/<id>.lock.json lock (PID) + last journal record (receipt_succeeded = turn finished)",
+    "pid": "yes (process_id from the lock, checked against the start time)",
+    "transcript": "yes: logs/session/unified/<id>/ (journal, chunks)",
+    "titre": "yes if set (meta.title)",
+    "modele": "yes (meta.config.active_model)",
+    "fichiers_modifies": "not implemented",
+    "fin_explicite": "partial: the lock disappears (normal and abnormal ends look the same)",
+    "hooks": "yes: hooks.toml (pre_tool); other types to be checked",
+    "attente_validation": "not detected",
+    "reprise": "vibe --continue / resume by session (continue-pointers)",
 }
 
 
@@ -42,7 +42,7 @@ def detecter(procs):
 
 
 def _actives():
-    """{session_id: verrou} d'après logs/session/active/<id>.lock.json (vérifié sur vibe 3.1.4)."""
+    """{session_id: lock} from logs/session/active/<id>.lock.json (checked on vibe 3.1.4)."""
     res = {}
     for f in glob.glob(str(racine() / "logs" / "session" / "active" / "*.lock.json")):
         v = commun.lire_json(f) or {}
@@ -52,7 +52,7 @@ def _actives():
 
 
 def _dernier_type(d):
-    """Type du dernier enregistrement du journal ; « receipt_succeeded » = tour terminé."""
+    """Type of the last journal record; "receipt_succeeded" = turn finished."""
     for j in sorted(glob.glob(os.path.join(d, "journal", "*.jsonl")), reverse=True):
         for l in reversed(commun.fin_fichier(j, 65536)):
             try:
@@ -79,7 +79,7 @@ def sessions(procs, depuis):
         p = par_pid.get(verrou.get("process_id")) if verrou else None
         acquis = commun.depuis_iso(verrou.get("acquired_at")) if verrou else None
         if p and acquis and p.get("debut") and abs(p["debut"] - acquis) > 600:
-            p = None  # PID réutilisé
+            p = None  # PID reused
         if verrou and p:
             dernier = _dernier_type(d)
             age = commun.maintenant() - (mt or 0)
@@ -89,11 +89,11 @@ def sessions(procs, depuis):
                 statut, fiab = "en-cours", "probable"
             else:
                 statut, fiab = "inconnu", "supposition"
-            preuve = f"verrou actif (PID {p['pid']} vivant), dernier enregistrement du journal : {dernier}, il y a {int(age // 60)} min"
+            preuve = f"active lock (PID {p['pid']} alive), last journal record: {dernier}, {int(age // 60)} min ago"
         elif verrou:
-            statut, fiab, preuve = "interrompu", "probable", f"verrou présent mais PID {verrou.get('process_id')} absent"
+            statut, fiab, preuve = "interrompu", "probable", f"lock present but PID {verrou.get('process_id')} not found"
         else:
-            statut, fiab, preuve = "arrete", "probable", "aucun verrou actif"
+            statut, fiab, preuve = "arrete", "probable", "no active lock"
         env = meta.get("environment") or {}
         res.append(session(
             id_natif=sid, agent=NOM, fournisseur=FOURNISSEUR, modele=(meta.get("config") or {}).get("active_model"),

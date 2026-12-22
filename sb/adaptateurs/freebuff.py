@@ -1,8 +1,8 @@
-"""freebuff / Codebuff (vérifié le 2026-11-25, PC Windows).
+"""freebuff / Codebuff (checked on 2026-11-25, Windows).
 
-Source : ~/.config/manicode/projects/<projet>/chats/<horodatage>/ : chat-meta.json (premier message),
-log.jsonl (PID du processus en 1re ligne), run-state.json (répertoire de travail, lu sur les premiers Ko).
-Ne lit JAMAIS credentials.json ni device-key.json.
+Source: ~/.config/manicode/projects/<project>/chats/<timestamp>/: chat-meta.json (first message),
+log.jsonl (process PID on the first line), run-state.json (working directory, read from the first KB).
+NEVER reads credentials.json or device-key.json.
 """
 import glob
 import json
@@ -15,15 +15,15 @@ session = commun.session
 NOM = "freebuff"
 FOURNISSEUR = "codebuff"
 CAPACITES = {
-    "etat_vivant": "oui : PID de log.jsonl vivant + fin de tour « Main prompt finished » dans log.jsonl",
-    "pid": "oui (log.jsonl), vérifié par l'heure de début de la conversation",
-    "transcript": "oui : chat-messages.json",
-    "titre": "oui (premier message, chat-meta.json)",
-    "modele": "non",
-    "fichiers_modifies": "non implémenté",
-    "fin_explicite": "non",
-    "attente_validation": "non détectée",
-    "hooks": "non",
+    "etat_vivant": "yes: live PID from log.jsonl + end of turn 'Main prompt finished' in log.jsonl",
+    "pid": "yes (log.jsonl), checked against the conversation start time",
+    "transcript": "yes: chat-messages.json",
+    "titre": "yes (first message, chat-meta.json)",
+    "modele": "no",
+    "fichiers_modifies": "not implemented",
+    "fin_explicite": "no",
+    "attente_validation": "not detected",
+    "hooks": "no",
     "reprise": "freebuff (in the project folder)",
 }
 
@@ -46,7 +46,7 @@ def _debut(chemin, n=8192):
 
 
 def _tour_fini(log):
-    """Dernier message utile du journal : « Main prompt finished » = tour terminé (vérifié le 2026-11-25)."""
+    """Last useful log message: 'Main prompt finished' = turn finished (checked on 2026-11-25)."""
     try:
         for l in reversed(commun.fin_fichier(log, 65536)):
             msg = (json.loads(l).get("msg") or "")
@@ -72,16 +72,16 @@ def sessions(procs, depuis):
         m = re.search(r'"cwd":"((?:[^"\\]|\\.)*)"', _debut(os.path.join(d, "run-state.json")))
         cwd = json.loads(f'"{m.group(1)}"') if m else None
         p = par_pid.get(pid)
-        nom = os.path.basename(d)  # ex. 2026-11-25T14-57-14.490Z : début de la conversation
+        nom = os.path.basename(d)  # e.g. 2026-11-25T14-57-14.490Z: start of the conversation
         debut = commun.depuis_iso(nom[:11] + nom[11:19].replace("-", ":") + "Z") if len(nom) >= 19 else None
         if p and debut and p.get("debut") and abs(p["debut"] - debut) > 600:
-            p = None  # PID réutilisé par un autre processus
+            p = None  # PID reused by another process
         if p:
             fini = _tour_fini(os.path.join(d, "log.jsonl"))
             statut, fiab = ("attente-reponse", "probable") if fini else ("en-cours", "probable")
-            preuve = f"PID {pid} vivant, " + ("journal : « Main prompt finished »" if fini else "tour en cours d'après le journal")
+            preuve = f"PID {pid} alive, " + ("log: 'Main prompt finished'" if fini else "turn in progress according to the log")
         else:
-            statut, fiab, preuve = "arrete", "probable", f"PID {pid} absent"
+            statut, fiab, preuve = "arrete", "probable", f"PID {pid} not found"
         res.append(session(
             id_natif=os.path.basename(os.path.dirname(os.path.dirname(d))) + "/" + os.path.basename(d),
             agent=NOM, fournisseur=FOURNISSEUR, pid=pid if p else None, cwd=cwd,

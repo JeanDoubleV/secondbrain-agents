@@ -1,8 +1,8 @@
-"""Antigravity CLI « agy » (vérifié le 2026-11-25, PC Windows).
+"""Antigravity CLI "agy" (checked on 2026-11-25, Windows).
 
-Source : ~/.gemini/antigravity-cli/conversation_summaries.db (lecture seule) : statut CASCADE_RUN_STATUS_*,
-dossiers de travail (workspace_uris), dernière saisie. Les verrous presence/*.lock restent après fermeture :
-ils ne prouvent rien seuls, on exige aussi un processus.
+Source: ~/.gemini/antigravity-cli/conversation_summaries.db (read-only): CASCADE_RUN_STATUS_* status,
+working folders (workspace_uris), last input. The presence/*.lock files stay after closing:
+they prove nothing on their own, so a process is required too.
 """
 import json
 import sqlite3
@@ -14,16 +14,16 @@ session = commun.session
 NOM = "antigravity-cli"
 FOURNISSEUR = "google"
 CAPACITES = {
-    "etat_vivant": "partiel : statut CASCADE_RUN_STATUS_* (RUNNING / IDLE) + présence du processus",
-    "pid": "processus seulement",
-    "transcript": "oui : conversations/<id>.db",
-    "titre": "oui si renseigné (title)",
-    "modele": "non",
-    "fichiers_modifies": "non implémenté",
-    "fin_explicite": "non (statut killed pour un arrêt forcé)",
-    "attente_validation": "non détectée",
-    "hooks": "à vérifier",
-    "reprise": "agy (reprise de conversation)",
+    "etat_vivant": "partial: CASCADE_RUN_STATUS_* status (RUNNING / IDLE) + process presence",
+    "pid": "process only",
+    "transcript": "yes: conversations/<id>.db",
+    "titre": "yes if set (title)",
+    "modele": "no",
+    "fichiers_modifies": "not implemented",
+    "fin_explicite": "no (killed status for a forced stop)",
+    "attente_validation": "not detected",
+    "hooks": "to be checked",
+    "reprise": "agy (resume conversation)",
 }
 
 
@@ -32,7 +32,7 @@ def racine():
 
 
 def _est_proc(p):
-    # nom de l'exécutable seulement : d'autres lignes de commande peuvent citer « antigravity »
+    # executable name only: other command lines may mention "antigravity"
     return (p.get("nom") or "").lower() in ("agy", "agy.exe")
 
 
@@ -71,7 +71,7 @@ def sessions(procs, depuis):
         except ValueError:
             cwd = None
         etat = (statut_agy or "").replace("CASCADE_RUN_STATUS_", "").lower()
-        # un processus ne dit pas quelle conversation il tient : seule une conversation active depuis son démarrage lui est rattachée
+        # a process does not say which conversation it holds: only one active since the process started is linked to it
         ouverte = depart is not None and mt >= depart - 60
         if tue:
             statut, fiab = "interrompu", "certain"
@@ -84,6 +84,6 @@ def sessions(procs, depuis):
         res.append(session(
             id_natif=cid, agent=NOM, fournisseur=FOURNISSEUR, cwd=cwd, titre=titre or commun.court(apercu, 80),
             derniere_activite=mt, statut=statut, fiabilite=fiab,
-            preuve=f"statut {statut_agy}" + (", active depuis le démarrage d'agy" if ouverte else ", pas d'activité depuis le démarrage d'un processus agy"),
-            transcript=str(racine() / "conversations" / f"{cid}.db"), reprise="agy (reprise de conversation)"))
+            preuve=f"status {statut_agy}" + (", active since agy started" if ouverte else ", no activity since an agy process started"),
+            transcript=str(racine() / "conversations" / f"{cid}.db"), reprise="agy (resume conversation)"))
     return res

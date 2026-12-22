@@ -1,4 +1,4 @@
-"""Export minimal, CLI et transport : données synthétiques uniquement, aucun réseau."""
+"""Minimal export, CLI and transport: synthetic data only, no network."""
 import contextlib
 import io
 import json
@@ -18,7 +18,7 @@ SID = "abababab-0000-0000-0000-00000000000"
 
 
 def machine_piegee(nom="pc", **kw):
-    """Le marqueur est placé dans chaque champ que la collecte sait lire."""
+    """The marker is placed in every field the collector can read."""
     m = Machine(nom, **kw)
     dep = _git_depot(m.home / SECRET, [f"{SECRET}.md"])
     subprocess.run(["git", "-C", dep, "remote", "add", "origin", f"https://example.invalid/{SECRET}.git"], check=True)
@@ -44,7 +44,7 @@ class TestExportMinimal(unittest.TestCase):
     def test_aucune_fuite_par_defaut(self):
         m, _ = machine_piegee(detail=None)
         complet = m.collecter()
-        self.assertIn(SECRET, json.dumps(complet), "le piège doit être présent en interne")
+        self.assertIn(SECRET, json.dumps(complet), "the trap must be present internally")
         for texte in (exporte(m), (m.sortie / "pc.json").read_text("utf-8")):
             self.assertNotIn(SECRET.lower(), texte.lower())
             self.assertNotIn(SID, texte)
@@ -68,7 +68,7 @@ class TestExportMinimal(unittest.TestCase):
             m.env()
             with mock.patch("sb.adaptateurs.codex.detecter", side_effect=RuntimeError(SECRET)):
                 inst = registre.collecter({**registre.config(), "diagnostic": diagnostic})
-            self.assertIn("claude-code", inst["agents"])  # les autres adaptateurs continuent
+            self.assertIn("claude-code", inst["agents"])  # the other adapters keep going
             self.assertEqual(SECRET in exporte(m), diagnostic)
 
     def test_conflit_detecte_entre_clones_minimaux(self):
@@ -86,14 +86,14 @@ class TestExportMinimal(unittest.TestCase):
         self.assertEqual(x["non_commites"], 2)
 
     def test_conflit_par_un_chemin_equivalent(self):
-        """Git renvoie le chemin réel ; l'agent peut avoir noté un lien (ou un nom court Windows, RUNNER~1)."""
+        """Git returns the real path; the agent may have recorded a link (or a Windows short name, RUNNER~1)."""
         m = Machine("pc")
         reel = _git_depot(m.home / "reel", ["a.md"])
         lien = m.home / "lien"
         try:
             os.symlink(reel, lien, target_is_directory=True)
         except OSError:
-            self.skipTest("liens symboliques non autorisés")
+            self.skipTest("symbolic links not allowed")
         for i, d in (("4", reel), ("5", str(lien))):
             m.claude(SID + i, d, pid=2200 + int(i), status="busy", fichiers=[f"{d}/a.md"])
         c = co.consolider([m.collecter()], T0)
@@ -105,7 +105,7 @@ class TestExportMinimal(unittest.TestCase):
         m.collecter()
         texte = hook.avertissement(dep, "nouvelle", str(m.sortie), T0)
         self.assertIn("2 other session(s)", texte)
-        self.assertIn(f"{SECRET}.md", texte)  # nom retrouvé depuis notre propre dépôt, pas depuis l'export
+        self.assertIn(f"{SECRET}.md", texte)  # name recovered from our own repository, not from the export
         self.assertIn("1 other session(s)", hook.avertissement(dep, SID + "1", str(m.sortie), T0))
 
     def test_aucune_transmission_sans_configuration(self):
@@ -117,14 +117,16 @@ class TestExportMinimal(unittest.TestCase):
 
 class TestCLI(unittest.TestCase):
     def test_status(self):
-        """Une commande suffit ; titres et conflit visibles, rien de copié ni d'envoyé, dossier exclu masqué."""
+        """One command is enough; titles and conflict shown, nothing copied or sent, excluded folder hidden."""
         m, _ = machine_piegee(detail=None)
+        m.procs.append({**m.procs[0], "pid": 2999})  # live process without a session
         m.env()
         with mock.patch("sb.registre.pousser") as p:
             s = lancer("status")
         p.assert_not_called()
         self.assertFalse((m.sortie / "pc.json").exists())
-        for attendu in (SECRET, "2 open session(s)", "running", "CONFLICT in"):
+        self.assertNotIn("(untitled)", s)
+        for attendu in (SECRET, "2 open session(s)", "1 agent process(es) could not be matched", "running", "CONFLICT in"):
             self.assertIn(attendu, s)
         with mock.patch.dict(registre.config.__globals__, EXCLURE_DEFAUT=["*"]):
             self.assertNotIn(SECRET, lancer("status", "--all"))
@@ -162,7 +164,7 @@ class TestCLI(unittest.TestCase):
     def test_alertes_ne_marque_rien_comme_envoye(self):
         m, _ = machine_piegee(detail="complet")
         m.collecter()
-        for _ in range(2):  # la seconde lecture doit donner la même réponse
+        for _ in range(2):  # the second read must give the same answer
             s = lancer("alertes", "--donnees", str(m.sortie))
             self.assertIn("1 alert(s), none sent", s)
             self.assertNotIn(SECRET, s)

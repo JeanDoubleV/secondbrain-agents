@@ -1,6 +1,6 @@
-"""Alertes Telegram immédiates, limitées à deux cas, chacune envoyée une seule fois :
-- une session attend une validation (une alerte par session) ;
-- un conflit observé (même fichier modifié par plusieurs sessions, non commité), par dépôt et ensemble de fichiers."""
+"""Immediate alerts, limited to two cases, each sent only once:
+- a session is waiting for approval (one alert per session);
+- an observed conflict (same uncommitted file touched by several sessions), per repository and set of files."""
 import json
 import os
 

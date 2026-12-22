@@ -1,4 +1,4 @@
-"""Tests sur des machines simulées (dossiers temporaires). Lancer : python -m unittest discover -s tests -v"""
+"""Tests on simulated machines (temporary folders). Run: python -m unittest discover -s tests -v"""
 import json
 import os
 import pathlib
@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from sb import commun, coordination as co, registre  # noqa: E402
 
-T0 = 1_795_600_000.0  # horloge simulée
+T0 = 1_795_600_000.0  # simulated clock
 
 
 def ecrire(p, texte):
@@ -22,10 +22,10 @@ def ecrire(p, texte):
 
 
 class Machine:
-    """Fausse machine : HOME, état, processus et horloge isolés."""
+    """Fake machine: isolated HOME, state, processes and clock."""
 
     def __init__(self, nom, procs=(), detail="complet"):
-        self.detail = detail  # « complet » : format du socle d'origine
+        self.detail = detail  # "complet" (full): original format
         self.dir = tempfile.TemporaryDirectory()
         self.home = pathlib.Path(self.dir.name)
         self.nom = nom
@@ -73,19 +73,19 @@ class TestRegistre(unittest.TestCase):
         m = Machine("pc")
         m.claude("aaaaaaaa-0000-0000-0000-000000000001", str(m.home / "projA"), pid=101, status="busy")
         m.claude("aaaaaaaa-0000-0000-0000-000000000002", str(m.home / "projB"), pid=102, status="idle")
-        m.claude("aaaaaaaa-0000-0000-0000-000000000003", str(m.home / "projC"))  # aucun processus
+        m.claude("aaaaaaaa-0000-0000-0000-000000000003", str(m.home / "projC"))  # no process
         m.procs.append({"pid": 103, "ppid": 101, "nom": "bash.exe", "cmd": "bash -c source /c/Users/x/.claude/shell-snapshots/s.sh && /tmp/claude-1/x", "debut": T0, "ssh": None})
         ss = {s["id_natif"][-1]: s for s in m.collecter()["sessions"]}
-        self.assertFalse(any(k.startswith("pid-") for k in ss), "un shell lancé par Claude n'est pas une session")
+        self.assertFalse(any(k.startswith("pid-") for k in ss), "a shell started by Claude is not a session")
         self.assertEqual(ss["1"]["statut"], "en-cours")
-        self.assertEqual(ss["2"]["statut"], "attente-reponse")  # vivant mais inactif : pas « en cours »
-        self.assertEqual(ss["3"]["statut"], "arrete")            # pas « terminé » sans preuve
+        self.assertEqual(ss["2"]["statut"], "attente-reponse")  # alive but idle: not "running"
+        self.assertEqual(ss["3"]["statut"], "arrete")            # not "finished" without proof
         self.assertNotEqual(ss["1"]["cwd"], ss["2"]["cwd"])
 
     def test_pid_reutilise_non_rattache(self):
         m = Machine("pc")
         m.claude("bbbbbbbb-0000-0000-0000-000000000001", "/x", pid=200, status="busy")
-        m.procs[-1]["debut"] = T0 - 10  # même PID, autre processus démarré plus tard
+        m.procs[-1]["debut"] = T0 - 10  # same PID, another process started later
         s = m.collecter()["sessions"]
         reelle = next(x for x in s if x["id_natif"].startswith("bbbb"))
         self.assertEqual(reelle["statut"], "arrete")
@@ -160,7 +160,7 @@ class TestRegistre(unittest.TestCase):
             ecrire(d / "run-state.json", json.dumps({"sessionState": {"fileContext": {"cwd": "/v"}}}))
         st = {s["id_natif"][0]: s["statut"] for s in m.collecter()["sessions"] if s["agent"] == "freebuff"}
         self.assertEqual(st, {"a": "attente-reponse", "b": "en-cours"})
-        m.procs[0]["debut"] = T0 - 5000  # PID réutilisé
+        m.procs[0]["debut"] = T0 - 5000  # PID reused
         st = {s["id_natif"][0]: s["statut"] for s in m.collecter()["sessions"] if s["agent"] == "freebuff"}
         self.assertEqual(st, {"a": "arrete", "b": "arrete"})
 
@@ -194,7 +194,7 @@ class TestCoordination(unittest.TestCase):
         self.assertEqual(x[0]["niveau"], "observe")
         self.assertEqual([os.path.basename(f) for f in x[0]["fichiers_observes"]], ["commun.md"])
         self.assertTrue(x[0]["meme_branche"])
-        # sans fichier commun : conflit seulement potentiel
+        # no shared file: only a possible conflict
         for s in c["sessions"]:
             s["fichiers"] = []
         self.assertEqual(co.conflits(c["sessions"], c["depots"], T0)[0]["niveau"], "potentiel")
@@ -210,7 +210,7 @@ class TestCoordination(unittest.TestCase):
         i1 = pc.collecter()
         srv.claude("a1a1a1a1-0000-0000-0000-000000000002", clones[1], pid=1202, status="idle", fichiers=[clones[1] + "/logbook.md"])
         i2 = srv.collecter()
-        self.assertEqual(i1["sessions"][0]["origine"], "example.invalid/example/project")  # jeton retiré
+        self.assertEqual(i1["sessions"][0]["origine"], "example.invalid/example/project")  # token removed
         c = co.consolider([i1, i2], T0)
         x = co.conflits(c["sessions"], c["depots"], T0)[0]
         self.assertEqual((x["niveau"], x["machines"], x["fichiers_observes"]), ("observe", ["pc", "serveur"], ["logbook.md"]))
@@ -219,7 +219,7 @@ class TestCoordination(unittest.TestCase):
         m = Machine("serveur")
         m.claude("ffffffff-0000-0000-0000-000000000001", "/srv", pid=801, status="busy")
         inst = m.collecter(T0)
-        c = co.consolider([inst], T0 + 3600)  # une heure sans nouvelles
+        c = co.consolider([inst], T0 + 3600)  # one hour without news
         s = next(x for x in c["sessions"] if x["id_natif"].startswith("ffff"))
         self.assertEqual(s["statut_affiche"], "inaccessible")
         self.assertFalse(c["machines"]["id-serveur"]["frais"])
@@ -228,9 +228,9 @@ class TestCoordination(unittest.TestCase):
         m = Machine("portable")
         m.claude("99999999-0000-0000-0000-000000000001", "/p", pid=901, status="busy")
         i1 = m.collecter(T0)
-        m.procs.clear()  # la session se ferme pendant la déconnexion
+        m.procs.clear()  # the session closes while disconnected
         i2 = m.collecter(T0 + 600)
-        c = co.consolider([i1, i2, i1], T0 + 700)  # instantané ancien reçu en double après reconnexion
+        c = co.consolider([i1, i2, i1], T0 + 700)  # old snapshot received twice after reconnecting
         ids = [t["id"] for t in c["transitions"]]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual([t["apres"] for t in c["transitions"] if t["cle"] == i2["sessions"][0]["cle"]], ["en-cours", "arrete"])
@@ -243,20 +243,20 @@ class TestCoordination(unittest.TestCase):
         m.claude("e5e5e5e5-0000-0000-0000-000000000001", "/p", pid=1601, status="busy")
         m.env()
         cfg = registre.config(); cfg["pousser"] = "fixture@host-unreachable.invalid"
-        self.assertFalse(registre.collecter(cfg)["poussee"])  # hors ligne : échec sans erreur
+        self.assertFalse(registre.collecter(cfg)["poussee"])  # offline: fails without an error
         m.procs.clear()
-        m.env(T0 + 600)  # la session s'est fermée pendant la déconnexion
+        m.env(T0 + 600)  # the session closed while disconnected
         cfg["pousser"] = str(central)
-        self.assertTrue(registre.collecter(cfg)["poussee"])  # reconnexion
+        self.assertTrue(registre.collecter(cfg)["poussee"])  # reconnected
         c = co.consolider(co.charger(str(central)), T0 + 700)
-        self.assertEqual([t["apres"] for t in c["transitions"]], ["en-cours", "arrete"])  # rien de perdu ni de doublé
+        self.assertEqual([t["apres"] for t in c["transitions"]], ["en-cours", "arrete"])  # nothing lost or duplicated
 
     def test_retrait_fournisseur_garde_historique(self):
         m = Machine("pc")
         m.claude("12121212-0000-0000-0000-000000000001", "/p", pid=1001, status="busy")
         m.collecter(T0)
         import shutil
-        shutil.rmtree(m.home / ".claude")  # agent désinstallé
+        shutil.rmtree(m.home / ".claude")  # agent uninstalled
         m.procs.clear()
         m.collecter(T0 + 60)
         db = sqlite3.connect(m.home / ".secondbrain" / "registre.sqlite")
@@ -288,7 +288,7 @@ class TestHook(unittest.TestCase):
             sys.stdout, sys.stdin = vrai, sys.__stdin__
         self.assertIn("1 other session(s)", sortie.getvalue())
         self.assertIn("a.md", sortie.getvalue())
-        # fin déclarée : la session n'est plus « arrêtée » mais « terminée »
+        # reported end: the session is no longer "stopped" but "finished"
         m.procs.clear()
         sys.stdin = io.StringIO(json.dumps({"hook_event_name": "SessionEnd", "session_id": "b2b2b2b2-0000-0000-0000-000000000001", "reason": "prompt_input_exit"}))
         hook.main("claude-code", None)
@@ -312,7 +312,7 @@ class TestHook(unittest.TestCase):
         recus = []
         envoi = lambda t: recus.append(t) or True
         self.assertEqual(alertes.traiter(str(m.sortie), envoi), 1)
-        self.assertEqual(alertes.traiter(str(m.sortie), envoi), 0)  # jamais deux fois
+        self.assertEqual(alertes.traiter(str(m.sortie), envoi), 0)  # never twice
         self.assertIn("Approval needed", recus[0])
 
     def test_jamais_d_erreur(self):

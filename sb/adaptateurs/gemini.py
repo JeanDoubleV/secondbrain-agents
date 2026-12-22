@@ -1,7 +1,7 @@
-"""Gemini CLI (binaire absent du PATH le 2026-11-25 ; historique présent dans ~/.gemini/tmp).
+"""Gemini CLI (binary not in PATH on 2026-11-25; history present in ~/.gemini/tmp).
 
-Sources : ~/.gemini/tmp/<projet>/chats/session-*.jsonl (1re ligne : sessionId, startTime, lastUpdated)
-et ~/.gemini/projects.json (chemin -> nom de projet). Aucun état vivant publié.
+Sources: ~/.gemini/tmp/<project>/chats/session-*.jsonl (first line: sessionId, startTime, lastUpdated)
+and ~/.gemini/projects.json (path -> project name). No live state is published.
 """
 import glob
 import os
@@ -13,15 +13,15 @@ session = commun.session
 NOM = "gemini-cli"
 FOURNISSEUR = "google"
 CAPACITES = {
-    "etat_vivant": "non : seulement la présence d'un processus node … gemini",
-    "pid": "processus seulement, non rattachable à un fichier de chat",
-    "transcript": "oui : tmp/<projet>/chats/session-*.jsonl",
-    "titre": "non",
-    "modele": "non vérifié",
-    "fichiers_modifies": "non implémenté",
-    "fin_explicite": "non",
-    "hooks": "à vérifier sur un binaire installé (absent du PATH)",
-    "reprise": "gemini --resume (à vérifier)",
+    "etat_vivant": "no: only the presence of a node ... gemini process",
+    "pid": "process only, cannot be linked to a chat file",
+    "transcript": "yes: tmp/<project>/chats/session-*.jsonl",
+    "titre": "no",
+    "modele": "not checked",
+    "fichiers_modifies": "not implemented",
+    "fin_explicite": "no",
+    "hooks": "to be checked with an installed binary (not in PATH)",
+    "reprise": "gemini --resume (to be checked)",
 }
 
 
@@ -35,7 +35,7 @@ def _est_proc(p):
 
 def detecter(procs):
     return {"installe": (racine() / "tmp").exists(), "racine": str(racine()), "version": None,
-            "remarques": "binaire gemini non trouvé dans le PATH", "processus": sum(1 for p in procs if _est_proc(p))}
+            "remarques": "gemini binary not found in PATH", "processus": sum(1 for p in procs if _est_proc(p))}
 
 
 def sessions(procs, depuis):
@@ -59,7 +59,7 @@ def sessions(procs, depuis):
             id_natif=meta.get("sessionId") or os.path.basename(f), agent=NOM, fournisseur=FOURNISSEUR,
             cwd=cwd, debut=commun.depuis_iso(meta.get("startTime")), derniere_activite=mt,
             statut="inconnu" if vivant else "arrete", fiabilite="supposition" if vivant else "probable",
-            preuve=("processus gemini présent, non rattachable" if vivant else "aucun processus gemini")
-            + (" ; fichier modifié il y a moins de 15 min" if recent else ""),
+            preuve=("gemini process present, cannot be linked" if vivant else "no gemini process")
+            + ("; file modified less than 15 min ago" if recent else ""),
             transcript=f))
     return res

@@ -1,7 +1,7 @@
-"""opencode (vérifié le 2026-11-25, PC Windows).
+"""opencode (checked on 2026-11-25, Windows).
 
-Source : ~/.local/share/opencode/opencode.db, table session_v2 (lecture seule).
-Ne lit JAMAIS les tables account, control_account, credential (jetons).
+Source: ~/.local/share/opencode/opencode.db, session_v2 table (read-only).
+NEVER reads the account, control_account or credential tables (tokens).
 """
 import json
 import os
@@ -13,15 +13,15 @@ session = commun.session
 NOM = "opencode"
 FOURNISSEUR = "variable"
 CAPACITES = {
-    "etat_vivant": "oui : time_busy / time_idle / idle_outcome de session_v2, plus présence du processus",
-    "pid": "processus seulement (un processus peut servir plusieurs sessions)",
-    "transcript": "oui : opencode.db (messages, parts)",
-    "titre": "oui (session_v2.title)",
-    "modele": "oui (session_v2.model : fournisseur et modèle)",
-    "fichiers_modifies": "non implémenté",
-    "fin_explicite": "non",
-    "attente_validation": "non détectée",
-    "hooks": "plugins opencode (non utilisés)",
+    "etat_vivant": "yes: time_busy / time_idle / idle_outcome from session_v2, plus process presence",
+    "pid": "process only (one process can serve several sessions)",
+    "transcript": "yes: opencode.db (messages, parts)",
+    "titre": "yes (session_v2.title)",
+    "modele": "yes (session_v2.model: provider and model)",
+    "fichiers_modifies": "not implemented",
+    "fin_explicite": "no",
+    "attente_validation": "not detected",
+    "hooks": "opencode plugins (not used)",
     "reprise": "opencode --session <id>",
 }
 
@@ -52,7 +52,7 @@ def sessions(procs, depuis):
     except sqlite3.Error:
         return []
     vivant = [p for p in procs if _est_proc(p)]
-    # un processus ne dit pas quelle session il tient : seule une session active depuis son démarrage lui est rattachée
+    # a process does not say which session it holds: only one active since the process started is linked to it
     depart = min((p.get("debut") or 0 for p in vivant), default=None)
     res = []
     for sid, titre, cwd, modele, agent, cree, maj, busy, idle, issue in lignes:
@@ -63,13 +63,13 @@ def sessions(procs, depuis):
         ouverte = depart is not None and (maj or 0) / 1000 >= depart - 60
         occupe = busy and (not idle or busy > idle)
         if ouverte and occupe:
-            statut, fiab, preuve = "en-cours", "probable", "time_busy postérieur à time_idle, session active depuis le démarrage du processus"
+            statut, fiab, preuve = "en-cours", "probable", "time_busy later than time_idle, session active since the process started"
         elif ouverte and issue == "failed":
-            statut, fiab, preuve = "interrompu", "probable", "dernier tour en échec (idle_outcome=failed)"
+            statut, fiab, preuve = "interrompu", "probable", "last turn failed (idle_outcome=failed)"
         elif ouverte:
-            statut, fiab, preuve = "attente-reponse", "probable", f"tour terminé ({issue}), session active depuis le démarrage du processus"
+            statut, fiab, preuve = "attente-reponse", "probable", f"turn finished ({issue}), session active since the process started"
         else:
-            statut, fiab, preuve = "arrete", "probable", f"pas d'activité depuis le démarrage d'un processus opencode ; dernier tour : {issue}"
+            statut, fiab, preuve = "arrete", "probable", f"no activity since an opencode process started; last turn: {issue}"
         res.append(session(
             id_natif=sid, agent=NOM, fournisseur=m.get("providerID") or FOURNISSEUR, modele=m.get("id"),
             cwd=cwd, titre=titre, debut=(cree or 0) / 1000, derniere_activite=(maj or 0) / 1000,

@@ -1,9 +1,9 @@
-"""Lecture facultative d'un coffre de projets (structure « Obsidian ») pour la péremption.
+"""Optional reading of a project vault (Obsidian-style layout) to find outdated notes.
 
-Aucune dépendance à un exécutable Obsidian : la lecture se fait sur des fichiers
-(`Projets/*/Etat.md`, frontmatter YAML, dates citées dans les sources). Ces fonctions
-ne sont appelées que lorsqu'un chemin de coffre est fourni explicitement (CLI
-`sb perimes --coffre`), jamais par la collecte.
+No Obsidian executable is needed: only files are read
+(`Projets/*/Etat.md`, YAML frontmatter, dates mentioned in the sources). These functions
+only run when a vault path is given explicitly (CLI
+`sb stale --vault`), never during collection.
 """
 import glob
 import os
@@ -41,7 +41,7 @@ def projets(coffre):
 
 
 def rattacher(s, projs):
-    """Projet dont un chemin est le plus long préfixe du répertoire de la session."""
+    """Project with the path that is the longest prefix of the session directory."""
     meilleur, lg = None, -1
     for p in projs.values():
         for c in p["chemins"]:
@@ -64,11 +64,11 @@ def date_citee_max(chemin, maint):
 
 
 def perimes(projs, maint, ecart_jours=3):
-    """Sources d'un projet dont la date la plus récente citée retarde de plus de N jours sur la plus récente."""
+    """Project sources whose latest mentioned date is more than N days behind the most recent one."""
     res = []
     for p in projs.values():
         if p["maj"][:10] < commun.iso(maint - 7 * 86400)[:10]:
-            res.append({"projet": p["id"], "source": "Etat.md", "date": p["maj"][:10], "reference": "fiche non revue depuis 7 jours"})
+            res.append({"projet": p["id"], "source": "Etat.md", "date": p["maj"][:10], "reference": "note not reviewed for 7 days"})
         dates = {src: date_citee_max(src, maint) for src in p["sources"]}
         connues = [d for d in dates.values() if d]
         if len(connues) < 2:

@@ -31,11 +31,13 @@ def _age(secondes):
 
 def _status(args) -> None:
     cfg = registre.config()
-    for cle in ("sortie", "pousser"):  # simple consultation : aucune copie, aucun envoi
+    for cle in ("sortie", "pousser"):  # read-only view: no copy, nothing sent
         cfg.pop(cle, None)
     c = coordination.consolider([registre.collecter(cfg)])
-    ouvertes = [s for s in c["sessions"] if coordination.est_vivante(s)]
-    montrees = c["sessions"] if args.all else ouvertes
+    # "pid-...": live process that no session trace could be matched to
+    connues = [s for s in c["sessions"] if not str(s.get("id_natif")).startswith("pid-")]
+    ouvertes = [s for s in connues if coordination.est_vivante(s)]
+    montrees = connues if args.all else ouvertes
     if not c["sessions"]:
         print(f"No agent session found in the last {cfg['fenetre_jours']} days.")
         return
@@ -47,8 +49,10 @@ def _status(args) -> None:
             lieu = Path(s.get("depot") or s.get("cwd") or "").name + (f" ({s['branche']})" if s.get("branche") else "")
             titre = commun.court(s.get("titre") or "(untitled)", 60)
         print(f"{s['agent']:<12} {_libelle(s['statut_affiche']):<20} {age:>4}  {commun.court(lieu, 32):<32}  {titre}".rstrip())
-    print(f"{len(ouvertes)} open session(s), {len(c['sessions']) - len(ouvertes)} recent"
+    print(f"{len(ouvertes)} open session(s), {len(connues) - len(ouvertes)} recent"
           + ("" if args.all else " (--all to list them)"))
+    if len(connues) < len(c["sessions"]):
+        print(f"{len(c['sessions']) - len(connues)} agent process(es) could not be matched to a session")
     for x in coordination.conflits(c["sessions"], c["depots"], c["maint"]):
         if x["niveau"] == "observe":
             print(f"CONFLICT in {Path(x['clones'][0]).name}: uncommitted and touched by several sessions: "
@@ -106,7 +110,7 @@ def _hook(args) -> None:
 
 
 def _alerts(args) -> None:
-    # Ne passe pas par ``alertes.traiter`` : il marquerait ces alertes comme déjà envoyées.
+    # Do not go through ``alertes.traiter``: it would mark these alerts as already sent.
     nouvelles = alertes.a_envoyer(_consolide(args), set())
     for cle, texte in nouvelles:
         print(texte if args.detail else {"validation": "approval", "conflit": "conflict"}[cle.split(":", 1)[0]])
@@ -115,7 +119,7 @@ def _alerts(args) -> None:
 
 def main(argv=None) -> None:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(errors="replace")  # console Windows cp1252
+        sys.stdout.reconfigure(errors="replace")  # Windows cp1252 console
     parser = argparse.ArgumentParser(prog="sb", description="See your coding-agent sessions and the files they share.")
     sub = parser.add_subparsers(dest="cmd", required=True, metavar="command")
 

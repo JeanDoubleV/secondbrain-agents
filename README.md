@@ -12,7 +12,7 @@ If you run several agents at once (two Claude Code sessions, a Codex thread, ano
 Supported agents: Claude Code, Codex, Gemini CLI, Mistral Vibe, OpenCode, Antigravity CLI, Freebuff.
 Windows and Linux, Python 3.9 or later, no dependencies.
 
-**Status: early.** Extracted from a personal setup. Commands and messages are in English; code comments and JSON keys are still in French. Not tested on macOS. The adapters read undocumented file formats, so an agent update can break one of them; the others keep working.
+**Status: early.** Extracted from a personal setup. JSON keys and some code identifiers are in French. Not tested on macOS. The adapters read undocumented file formats, so an agent update can break one of them; the others keep working.
 
 ## Install
 
@@ -26,9 +26,9 @@ pip install git+https://github.com/JeanDoubleV/secondbrain-agents
 sb status
 ```
 
-This scans the current machine (about ten seconds on a busy Windows PC) and shows the sessions still
-open, plus any conflict. It makes no
-extra copy and sends nothing. Example with made-up sessions:
+This scans the current machine (about ten seconds on a busy Windows PC) and shows the
+sessions still open, plus any conflict. It makes no extra copy and sends nothing. Example with
+made-up sessions:
 
 ```text
 claude-code  running                1m  webshop (master)                  Fix rounding in cart totals
