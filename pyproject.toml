@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "secondbrain-agents"
+version = "0.1.0"
+description = "See which coding-agent sessions are open on your machines, and which ones touch the same files."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "JeanDoubleV" }]
+keywords = ["agents", "claude-code", "codex", "coordination", "sessions", "sqlite"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development",
+]
+dependencies = []
+
+[project.scripts]
+sb = "sb.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["sb*"]
+
+[project.urls]
+Repository = "https://github.com/JeanDoubleV/secondbrain-agents"
