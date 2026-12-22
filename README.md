@@ -76,7 +76,7 @@ To add an agent, write a module exposing `NOM`, `FOURNISSEUR`, `CAPACITES`, `det
 python -m unittest discover -s tests
 ```
 
-31 tests on simulated machines with synthetic data.
+32 tests on simulated machines with synthetic data.
 
 ## License
 

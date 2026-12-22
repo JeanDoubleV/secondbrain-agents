@@ -73,6 +73,15 @@ def sous(chemin, racine):
     return bool(b) and (a == b or a.startswith(b + "/"))
 
 
+def dans_depot(fichier, depot):
+    """Chemin comparable à la racine donnée par Git, qui résout liens et noms courts Windows (RUNNER~1)."""
+    if depot and not sous(fichier, depot) and not norm(fichier).startswith("//"):  # jamais d'accès réseau
+        reel = os.path.realpath(fichier)
+        if sous(reel, depot):
+            return norm(reel)
+    return norm(fichier)
+
+
 def correspond(chemin, motifs):
     c = norm(chemin)
     return any(fnmatch.fnmatch(c, norm(m)) or fnmatch.fnmatch(c + "/", norm(m)) for m in motifs)

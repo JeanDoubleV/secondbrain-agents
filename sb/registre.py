@@ -65,7 +65,7 @@ def collecter(cfg=None):
                      racine_git=g.get("racine_git"))
             if g.get("depot"):
                 depots[g["depot"]] = g["modifies"]
-            s["fichiers"] = [commun.norm(f) for f in s["fichiers"]][:200]
+            s["fichiers"] = [commun.dans_depot(f, g.get("depot")) for f in s["fichiers"][:200]]
             sessions.append(s)
     transitions = _enregistrer(sessions, maint)
     instant = {"format": "secondbrain.instantane/1", "machine": m, "genere": maint,

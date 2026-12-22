@@ -85,6 +85,21 @@ class TestExportMinimal(unittest.TestCase):
         self.assertEqual((x["niveau"], x["machines"], len(x["fichiers_observes"])), ("observe", ["pc", "serveur"], 1))
         self.assertEqual(x["non_commites"], 2)
 
+    def test_conflit_par_un_chemin_equivalent(self):
+        """Git renvoie le chemin réel ; l'agent peut avoir noté un lien (ou un nom court Windows, RUNNER~1)."""
+        m = Machine("pc")
+        reel = _git_depot(m.home / "reel", ["a.md"])
+        lien = m.home / "lien"
+        try:
+            os.symlink(reel, lien, target_is_directory=True)
+        except OSError:
+            self.skipTest("liens symboliques non autorisés")
+        for i, d in (("4", reel), ("5", str(lien))):
+            m.claude(SID + i, d, pid=2200 + int(i), status="busy", fichiers=[f"{d}/a.md"])
+        c = co.consolider([m.collecter()], T0)
+        x = co.conflits(c["sessions"], c["depots"], T0)[0]
+        self.assertEqual((x["niveau"], x["fichiers_observes"]), ("observe", ["a.md"]))
+
     def test_hook_sur_export_minimal(self):
         m, dep = machine_piegee(detail="minimal")
         m.collecter()
