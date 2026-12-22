@@ -90,11 +90,25 @@ repository, and which of your modified files they touched:
 sb hook claude-code ~/.secondbrain/export
 ```
 
-The hook only reads the last snapshot, so run `sb collect` regularly (cron, Task Scheduler).
+The same command also records approval requests (`Notification`) and session ends (`SessionEnd`).
+To set up all three, merge this into `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "sb hook claude-code ~/.secondbrain/export" }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "command": "sb hook claude-code" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "sb hook claude-code" }] }]
+  }
+}
+```
+
+At session start, the hook only reads the last snapshot, so run `sb collect` regularly (cron, Task Scheduler).
 
 ## Privacy
 
-- Nothing leaves the machine unless you set `output` or `push`.
+- Nothing leaves the machine unless you set `output` or `push`, or use `--notify` with a command that
+  sends data elsewhere. Alerts contain session titles and file names.
 - Snapshots are minimal by default. Titles, working directories, file names, native session IDs, process IDs and error messages are left out. Repositories and files become hashes, which is enough to detect a conflict.
 - **Hashes are not anonymisation.** Common names such as `README.md` can be guessed. Machine name, agents, statuses and times stay readable. Do not publish snapshots.
 - `"detail": "full"` writes everything; `"diagnostic": true` keeps error messages.
