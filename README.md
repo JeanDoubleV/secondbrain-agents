@@ -10,6 +10,9 @@ If you run several agents at once (two Claude Code sessions, a Codex thread, ano
 - machines that stopped reporting: their sessions become "unreachable", never "finished".
 
 Supported agents: Claude Code, Codex, Gemini CLI, Mistral Vibe, OpenCode, Antigravity CLI, Freebuff.
+Session status works for all of them, with varying detail. File conflicts only cover edits made with
+the editing tools of Claude Code and, partly, Codex: changes made through shell commands are not seen.
+
 Windows and Linux, Python 3.9 or later, no dependencies.
 
 **Status: early.** Extracted from a personal setup. JSON keys and some code identifiers are in French. Not tested on macOS. The adapters read undocumented file formats, so an agent update can break one of them; the others keep working.
