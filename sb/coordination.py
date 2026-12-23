@@ -10,8 +10,8 @@ from .coffre import date_citee_max, perimes, projets, rattacher  # noqa: F401  (
 
 SEUIL_FRAIS = 900          # a machine not seen for 15 min is "unreachable"
 FENETRE_CONFLIT = 4 * 3600  # recent activity taken into account for conflicts
-VIVANTS = ("en-cours", "attente-validation", "attente-reponse")
-LIBELLES = {"en-cours": "running", "attente-validation": "waiting for approval",
+VIVANTS = ("en-cours", "attente-validation", "attente-reponse", "arriere-plan")
+LIBELLES = {"en-cours": "running", "arriere-plan": "idle, task running", "attente-validation": "waiting for approval",
             "attente-reponse": "waiting for you", "bloque": "blocked", "pause": "paused",
             "termine": "finished", "interrompu": "interrupted", "arrete": "stopped",
             "inaccessible": "unreachable", "inconnu": "unknown"}

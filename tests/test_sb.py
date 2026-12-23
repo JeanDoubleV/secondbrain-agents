@@ -82,6 +82,17 @@ class TestRegistre(unittest.TestCase):
         self.assertEqual(ss["3"]["statut"], "arrete")            # not "finished" without proof
         self.assertNotEqual(ss["1"]["cwd"], ss["2"]["cwd"])
 
+    def test_claude_validation_et_tache_de_fond(self):
+        m = Machine("pc")
+        for i, st in enumerate(("shell", "waiting", "waiting")):
+            m.claude(f"aaaaaaaa-0000-0000-0000-00000000000{i}", str(m.home / "p"), pid=400 + i, status=st)
+        f = m.home / ".claude" / "sessions" / "401.json"
+        f.write_text(json.dumps({**json.loads(f.read_text("utf-8")), "waitingFor": "permission prompt"}), "utf-8")
+        inst = m.collecter()
+        self.assertEqual({s["id_natif"][-1]: s["statut"] for s in inst["sessions"]},
+                         {"0": "arriere-plan", "1": "attente-validation", "2": "attente-reponse"})
+        self.assertTrue(all(co.est_vivante({**s, "statut_affiche": s["statut"], "pid": None}) for s in inst["sessions"]))
+
     def test_pid_reutilise_non_rattache(self):
         m = Machine("pc")
         m.claude("bbbbbbbb-0000-0000-0000-000000000001", "/x", pid=200, status="busy")

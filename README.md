@@ -12,8 +12,9 @@ If you run several agents at once (two Claude Code sessions, a Codex thread, ano
 Supported agents: Claude Code, Codex, Gemini CLI, Mistral Vibe, OpenCode, Antigravity CLI, Freebuff.
 Session status works for all of them, with varying detail. File conflicts only cover edits made with
 the editing tools of Claude Code and, partly, Codex: changes made through shell commands are not seen.
-"Waiting for approval" is only detected for Claude Code, and only with the `Notification` hook
-installed. Codex does not log approval requests, so a tool call without a result for 30 seconds is shown
+"Waiting for approval" is only detected for Claude Code. Recent versions publish it (checked on
+2.1.357); for older ones, install the `Notification` hook below. "idle, task running" means that a Claude
+Code turn ended but a background command is still running; headless sessions (`claude -p`) do not report it. Codex does not log approval requests, so a tool call without a result for 30 seconds is shown
 as "unknown": a long command or an approval prompt. Other agents blocked on an approval may show as running.
 
 Windows and Linux, Python 3.9 or later, no dependencies.
@@ -56,8 +57,6 @@ sb status --notify "curl -s -d @- https://ntfy.sh/my-topic"
 `--notify` runs your command once per new alert, with the text on its standard input. There are two
 kinds of alert: a conflict, and a session waiting for approval. Use it with `--watch`, or alone from
 cron or Task Scheduler. The text contains session titles and file names, so choose where it goes.
-
-Detecting "waiting for approval" needs the Claude Code hook below, also set on `Notification`.
 
 ### Several machines
 
@@ -135,7 +134,7 @@ To add an agent, write a module exposing `NOM`, `FOURNISSEUR`, `CAPACITES`, `det
 python -m unittest discover -s tests
 ```
 
-37 tests on simulated machines with synthetic data.
+38 tests on simulated machines with synthetic data.
 
 ## License
 

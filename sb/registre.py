@@ -10,7 +10,7 @@ from . import commun, depot, machine
 from .adaptateurs import ADAPTATEURS
 from .transmission import pousser
 
-VIVANTS = ("en-cours", "attente-validation", "attente-reponse")
+VIVANTS = ("en-cours", "attente-validation", "attente-reponse", "arriere-plan")
 EXCLURE_DEFAUT = ["*/private-work", "*/private-work/*"]
 
 

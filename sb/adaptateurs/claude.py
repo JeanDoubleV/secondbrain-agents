@@ -1,6 +1,6 @@
 """Claude Code (checked on 2.1.330 to 2.1.332, Windows).
 
-Sources: ~/.claude/sessions/<pid>.json (state published by each live CLI: busy/idle/shell,
+Sources: ~/.claude/sessions/<pid>.json (state published by each live CLI: busy/idle/shell/waiting,
 procStart to rule out a reused PID) and ~/.claude/projects/<cwd>/<id>.jsonl (transcript).
 """
 import glob
@@ -14,7 +14,7 @@ session = commun.session
 NOM = "claude-code"
 FOURNISSEUR = "anthropic"
 CAPACITES = {
-    "etat_vivant": "yes: sessions/<pid>.json (busy, idle, shell)",
+    "etat_vivant": "yes: sessions/<pid>.json (busy, idle, shell, waiting)",
     "pid": "yes, checked against the process start time",
     "transcript": "yes: projects/<cwd>/<id>.jsonl",
     "titre": "yes (ai-title, custom-title)",
@@ -22,11 +22,12 @@ CAPACITES = {
     "fichiers_modifies": "yes (tools: Edit, Write, MultiEdit, NotebookEdit)",
     "fin_explicite": "yes if the SessionEnd hook is installed (sb hook)",
     "hooks": "yes: SessionStart, Notification (permission), SessionEnd through sb hook",
-    "attente_validation": "yes (Notification hook of type permission)",
+    "attente_validation": "yes (status waiting, waitingFor permission; else the Notification hook)",
     "reprise": "claude --resume <id>",
 }
-_ETATS = {"busy": ("en-cours", "certain"), "shell": ("en-cours", "probable"),
-          "idle": ("attente-reponse", "certain")}
+# "shell": the turn ended but a background command still runs. Headless sessions (-p) publish "idle" instead (2.1.357).
+_ETATS = {"busy": ("en-cours", "certain"), "shell": ("arriere-plan", "certain"),
+          "idle": ("attente-reponse", "certain"), "waiting": ("attente-reponse", "certain")}
 _OUTILS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 
@@ -137,6 +138,8 @@ def sessions(procs, depuis):
         if p:
             statut, fiab = _ETATS.get(e.get("status"), ("inconnu", "supposition"))
             preuve = f"sessions/{os.path.basename(f)} status={e.get('status')} (updated {commun.local((e.get('statusUpdatedAt') or 0) / 1000)}), PID {pid} alive"
+            if e.get("status") == "waiting" and "permission" in str(e.get("waitingFor")).lower():
+                statut = "attente-validation"
             n = evs.get(sid) or {}
             if (n.get("evenement") == "Notification" and "permission" in str(n.get("raison")).lower()
                     and (n.get("ts") or 0) >= (commun.mtime(_transcript(sid) or "") or 0) - 5 and e.get("status") != "busy"):

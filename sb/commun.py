@@ -9,7 +9,7 @@ import pathlib
 # Windows: no console window for subprocesses (when run as a scheduled task)
 SANS_FENETRE = {"creationflags": 0x08000000} if os.name == "nt" else {}
 
-STATUTS = ("en-cours", "attente-validation", "attente-reponse", "bloque", "pause",
+STATUTS = ("en-cours", "arriere-plan", "attente-validation", "attente-reponse", "bloque", "pause",
            "termine", "interrompu", "arrete", "inaccessible", "inconnu")
 
 
