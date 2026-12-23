@@ -155,7 +155,8 @@ class TestCLI(unittest.TestCase):
             subprocess.run(["git", "-C", dep, "add", "."], check=True)
             subprocess.run(["git", "-C", dep, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x"], check=True)
         attendre.vu = False
-        with mock.patch("sb.cli.time.sleep", attendre):
+        # replace the module seen by cli only: subprocess also calls time.sleep on Python 3.9
+        with mock.patch("sb.cli.time", mock.Mock(sleep=attendre, strftime=lambda f: "12:00:00")):
             s = lancer("status", "--watch")
         self.assertEqual((s.count("Updated"), s.count("CONFLICT")), (2, 1))
 
